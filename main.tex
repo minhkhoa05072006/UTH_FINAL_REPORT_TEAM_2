@@ -1,0 +1,172 @@
+% Biên dịch khuyến nghị (pdflatex - chạy 2 lần để cập nhật Mục lục và tham chiếu chéo):
+%   pdflatex -interaction=nonstopmode main.tex
+%   pdflatex -interaction=nonstopmode main.tex
+% Hoặc dùng xelatex:
+%   xelatex -interaction=nonstopmode main.tex && xelatex -interaction=nonstopmode main.tex
+
+\documentclass[11pt,a4paper,oneside]{report}
+
+% ==================== HỖ TRỢ TIẾNG VIỆT (PDFLaTeX & XeLaTeX/LuaLaTeX) ====================
+\usepackage{iftex}
+\ifPDFTeX
+    \usepackage[utf8]{inputenc}
+    \usepackage[T5]{fontenc}
+    \usepackage[vietnamese]{babel}
+\else
+    \usepackage{fontspec}
+    \IfFontExistsTF{Times New Roman}{%
+        \setmainfont{Times New Roman}%
+    }{%
+        \setmainfont{DejaVu Serif}%
+    }
+    \usepackage[vietnamese]{babel}
+\fi
+
+% ==================== BỐ CỤC TRANG & THƯ VIỆN CỐT LÕI ====================
+\usepackage[margin=2.0cm, headheight=24pt]{geometry}
+\usepackage{graphicx,float,hyperref,fancyhdr}
+\usepackage[section]{placeins}
+\usepackage{titlesec,titletoc}
+\usepackage[table]{xcolor}
+\usepackage{listings,tcolorbox,booktabs,multirow,array,enumitem}
+\usepackage{amsmath,amssymb,caption,subcaption,tikz,pgfplots}
+\usepackage{fancyvrb,parskip,lastpage,setspace,xurl}
+\pgfplotsset{compat=1.18}
+\setstretch{1.15}
+
+% ==================== BẢNG MÀU HỌC THUẬT UTH ====================
+\definecolor{titleblue}{RGB}{25,55,109}
+\definecolor{sectionblue}{RGB}{44,120,180}
+\definecolor{subsectionblue}{RGB}{65,150,200}
+\definecolor{codebg}{RGB}{245,247,250}
+\definecolor{codeframe}{RGB}{200,210,220}
+\definecolor{greenaccent}{RGB}{39,174,96}
+\definecolor{redaccent}{RGB}{192,57,43}
+\definecolor{orangeaccent}{RGB}{230,126,34}
+\definecolor{purpleaccent}{RGB}{142,68,173}
+\definecolor{tablehead}{RGB}{44,120,180}
+\definecolor{tablerow}{RGB}{235,245,252}
+\definecolor{linkcolor}{RGB}{25,55,109}
+
+% ==================== SIÊU LIÊN KẾT & METADATA PDF ====================
+\hypersetup{
+    colorlinks=true,
+    linkcolor=linkcolor,
+    urlcolor=sectionblue,
+    citecolor=sectionblue,
+    unicode=true,
+    pdfauthor={Team 2 - Lop 012012710405 - UTH},
+    pdftitle={Bao cao Cuoi ky Mon hoc Machine Learning - Team 2}
+}
+
+% ==================== HEADER & FOOTER ====================
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\color{titleblue}\small Báo cáo Cuối kỳ Machine Learning --- Team 2 (Lớp 012012710405)}
+\fancyhead[R]{\color{titleblue}\small Trang \thepage\ / \pageref{LastPage}}
+\renewcommand{\headrulewidth}{1pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{sectionblue}\leaders\hrule height \headrulewidth\hfill}}
+
+% ==================== ĐỊNH DẠNG TIÊU ĐỀ CHƯƠNG & MỤC ====================
+\titleformat{\chapter}[display]
+    {\normalfont\huge\bfseries\color{titleblue}}
+    {\filleft\chaptertitlename\ \thechapter}{18pt}{\Huge}
+    [\vspace{0.5ex}{\color{sectionblue}\titlerule[2pt]}\vspace{1.8ex}]
+\titlespacing*{\chapter}{0pt}{-25pt}{15pt}
+
+\titleformat{\section}{\normalfont\Large\bfseries\color{sectionblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{subsectionblue}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\color{titleblue}}{\thesubsubsection}{1em}{}
+
+\titlecontents{chapter}[0pt]{\addvspace{6pt}\bfseries\color{titleblue}}{\contentslabel[\thecontentslabel]{1.5em}}{}{\titlerule*[0.5pc]{.}\contentspage}
+
+% ==================== KHUNG CALLOUT HỌC THUẬT ====================
+\newtcolorbox{problembox}{
+    colback=titleblue!5,
+    colframe=titleblue!60,
+    arc=4pt,
+    title=\textbf{Phát biểu Bài toán},
+    fonttitle=\bfseries\color{white},
+    colbacktitle=titleblue!85,
+    before skip=10pt,
+    after skip=10pt
+}
+\newtcolorbox{resultbox}{
+    colback=greenaccent!5,
+    colframe=greenaccent!60,
+    arc=4pt,
+    title=\textbf{Kết quả Trọng tâm},
+    fonttitle=\bfseries\color{white},
+    colbacktitle=greenaccent!85!black,
+    before skip=10pt,
+    after skip=10pt
+}
+\newtcolorbox{notebox}{
+    colback=orangeaccent!5,
+    colframe=orangeaccent!60,
+    arc=4pt,
+    title=\textbf{Phân tích Kỹ thuật Chuyên sâu},
+    fonttitle=\bfseries\color{white},
+    colbacktitle=orangeaccent!85!black,
+    before skip=10pt,
+    after skip=10pt
+}
+\newtcolorbox{workflowbox}{
+    colback=purpleaccent!5,
+    colframe=purpleaccent!55,
+    arc=4pt,
+    title=\textbf{Kiến trúc Quy trình (Pipeline)},
+    fonttitle=\bfseries\color{white},
+    colbacktitle=purpleaccent!80!black,
+    before skip=10pt,
+    after skip=10pt
+}
+
+% ==================== ĐỊNH DẠNG MÃ NGUỒN PYTHON ====================
+\lstdefinestyle{pythonstyle}{
+    language=Python,
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{titleblue}\bfseries,
+    commentstyle=\color{greenaccent!70!black}\itshape,
+    stringstyle=\color{redaccent},
+    numberstyle=\tiny\color{gray},
+    numbers=left,
+    numbersep=8pt,
+    frame=single,
+    framerule=0.5pt,
+    rulecolor=\color{codeframe},
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b,
+    aboveskip=8pt,
+    belowskip=8pt,
+    xleftmargin=10pt,
+    xrightmargin=10pt
+}
+\lstnewenvironment{pythoncode}[1][]{\lstset{style=pythonstyle,#1}}{}
+
+% ==================== KIỂU CỘT BẢNG TÙY CHỈNH ====================
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+% ==================== NỘI DUNG TÀI LIỆU ====================
+\begin{document}
+
+% Trang bìa, Lời cảm ơn, Mục lục, Danh mục hình & bảng
+\input{chapters/00_frontmatter}
+
+% Phần nội dung chính (đánh số trang Ả Rập)
+\pagenumbering{arabic}
+\pagestyle{fancy}
+
+\include{chapters/01_executive_summary}
+\include{chapters/02_lab01_sms_spam}
+\include{chapters/03_lab02_shopping}
+\include{chapters/04_lab03_segmentation}
+\include{chapters/05_conclusion}
+\include{chapters/06_references}
+
+\end{document}

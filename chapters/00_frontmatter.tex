@@ -1,0 +1,70 @@
+% ==================== TRANG BÌA CHÍNH THỨC ====================
+\begin{titlepage}
+    \centering
+    {\large\bfseries\color{titleblue} TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI TP. HỒ CHÍ MINH (UTH)}\\[0.2cm]
+    {\normalsize\bfseries\color{sectionblue} KHOA CÔNG NGHỆ THÔNG TIN}\\[1.4cm]
+
+    {\Huge\bfseries\color{titleblue} BÁO CÁO CUỐI KỲ}\\[0.35cm]
+    {\Huge\bfseries\color{titleblue} MÔN HỌC MACHINE LEARNING}\\[0.75cm]
+    {\Large\color{sectionblue} Tổng hợp Lý thuyết, Cài đặt từ đầu và Đánh giá Thực nghiệm}\\[0.2cm]
+    {\large\color{subsectionblue} Lab 1: Phân loại SMS Spam \textbullet{} Lab 2: Hồi quy Hành vi Mua sắm \textbullet{} Lab 3: Phân cụm Khách hàng}\\[1.1cm]
+
+    \begin{tikzpicture}
+        \draw[line width=2pt,color=sectionblue] (-6.2,0) -- (6.2,0);
+        \node[circle,fill=titleblue,minimum size=10pt] at (-6.2,0) {};
+        \node[circle,fill=titleblue,minimum size=10pt] at (6.2,0) {};
+        \node[circle,fill=greenaccent,minimum size=8pt] at (-3.1,0) {};
+        \node[circle,fill=orangeaccent,minimum size=8pt] at (0,0) {};
+        \node[circle,fill=redaccent,minimum size=8pt] at (3.1,0) {};
+    \end{tikzpicture}\\[1.0cm]
+
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{r l}
+        {\large\bfseries\color{titleblue} Học phần:} & {\large Machine Learning (Học máy)} \\
+        {\large\bfseries\color{titleblue} Mã lớp học phần:} & {\large \texttt{012012710405}} \\
+        {\large\bfseries\color{titleblue} Giảng viên hướng dẫn:} & {\large Ph.D. Nguyen Thi Khanh Tien} \\
+        {\large\bfseries\color{titleblue} Nhóm thực hiện:} & {\large \textbf{Team 2}} \\
+    \end{tabular}\\[1.0cm]
+
+    {\large\bfseries\color{titleblue} DANH SÁCH THÀNH VIÊN NHÓM (TEAM 2)}\\[0.35cm]
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{c l l L{4.2cm}}
+        \toprule
+        \rowcolor{tablehead}
+        \color{white}\textbf{STT} & \color{white}\textbf{Họ và tên} & \color{white}\textbf{MSSV} & \color{white}\textbf{Ghi chú / Đóng góp} \\
+        \midrule
+        1 & Đỗ Cao Tâm             & \texttt{075206002968} & Thành viên chính \\
+        \rowcolor{tablerow}
+        2 & Nguyễn Hữu Huy         & \texttt{079206005569} & Thành viên chính \\
+        3 & Nguyễn Hoàng Nam       & \texttt{079206027442} & Thành viên chính \\
+        \rowcolor{tablerow}
+        4 & Huỳnh Minh Hiệp        & \texttt{083206001359} & Thành viên chính \\
+        5 & Lê Nguyễn Minh Khoa    & \texttt{045206000016} & Thành viên chính \\
+        \rowcolor{tablerow}
+        6 & Đặng Hồng Phúc         & \texttt{079206022250} & Thành viên chính \\
+        7 & Ngô Tấn Khang          & \texttt{[Đang cập nhật]} & Thành viên chính \\
+        \bottomrule
+    \end{tabular}
+
+    \vfill
+    {\normalsize\color{sectionblue} TP. Hồ Chí Minh, Tháng 12 năm 2026}
+\end{titlepage}
+
+% ==================== PHẦN MỞ ĐẦU (ĐÁNH SỐ LA MÃ) ====================
+\pagenumbering{roman}
+\pagestyle{plain}
+
+\chapter*{Lời cảm ơn}
+\addcontentsline{toc}{chapter}{Lời cảm ơn}
+
+Nhóm thực hiện (\textbf{Team 2}, lớp học phần \texttt{012012710405}) xin bày tỏ lòng biết ơn chân thành đến giảng viên hướng dẫn \textbf{Ph.D. Nguyen Thi Khanh Tien}, Khoa Công nghệ Thông tin, Trường Đại học Giao thông Vận tải TP. Hồ Chí Minh (UTH). Sự truyền đạt tận tâm của cô về nền tảng toán học của các thuật toán Học máy, tư duy kiểm soát rò rỉ dữ liệu (\textit{data leakage}) cũng như yêu cầu tự cài đặt thuật toán từ đầu bằng NumPy đã giúp nhóm hiểu sâu sắc bản chất vận hành bên trong thay vì chỉ gọi hàm thư viện theo kiểu hộp đen.
+
+Nhóm cũng xin gửi lời cảm ơn đến Khoa Công nghệ Thông tin --- Trường Đại học Giao thông Vận tải TP. Hồ Chí Minh đã xây dựng chương trình học gắn kết chặt chẽ giữa lý thuyết và thực hành. Cuối cùng, báo cáo này là thành quả phối hợp chặt chẽ của các thành viên trong nhóm ở tất cả các công đoạn: phân tích khám phá dữ liệu (EDA), tiền xử lý, hiện thực thuật toán từ đầu, chạy thực nghiệm, chẩn đoán lỗi và biên soạn tài liệu học thuật.
+
+\newpage
+\tableofcontents
+\newpage
+\listoffigures
+\newpage
+\listoftables
+\newpage

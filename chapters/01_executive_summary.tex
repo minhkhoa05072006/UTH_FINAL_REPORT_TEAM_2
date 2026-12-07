@@ -1,0 +1,73 @@
+\chapter*{Tổng quan Báo cáo}
+\addcontentsline{toc}{chapter}{Tổng quan Báo cáo}
+
+\section*{1. Mục tiêu Học phần và Phạm vi Nghiên cứu}
+Trong kỷ nguyên phân tích dữ liệu hiện đại, việc vận dụng Học máy (\textit{Machine Learning}) hiệu quả đòi hỏi kỹ sư không chỉ sử dụng thành thạo thư viện có sẵn mà còn phải nắm vững cơ sở xác suất -- thống kê, đại số tuyến tính, phương pháp tối ưu hóa và cơ chế đánh giá mô hình trên dữ liệu thực tế. Báo cáo cuối kỳ này tổng hợp toàn bộ quá trình nghiên cứu lý thuyết, thiết kế kiến trúc phần mềm mô-đun, tự hiện thực thuật toán từ đầu (\textit{from scratch}) bằng thuần \texttt{NumPy}/\texttt{Pandas}, thực nghiệm và phân tích chẩn đoán lỗi trên \textbf{ba bài toán thực hành cốt lõi} bao quát cả \textbf{Học có giám sát} (\textit{Supervised Learning}: Phân loại văn bản và Hồi quy dữ liệu dạng bảng) lẫn \textbf{Học không giám sát} (\textit{Unsupervised Learning}: Phân cụm khách hàng):
+
+\begin{enumerate}[leftmargin=2em, itemsep=4pt]
+    \item \textbf{Chương 1 --- Lab 1: Phân loại Tin nhắn Rác (\texttt{SMS\_SPAM}):} Xây dựng quy trình phân loại nhị phân trên tập dữ liệu \textit{UCI SMS Spam Collection} gồm \textbf{5.572 tin nhắn} (4.825 Ham và 747 Spam, mất cân bằng $86{,}59\% / 13{,}41\%$). Văn bản được biểu diễn bằng ma trận TF-IDF \textbf{3.000 chiều} (độ thưa $99{,}60\%$) và đưa vào ba bộ phân loại tự cài đặt bằng NumPy: \textbf{Gaussian Naive Bayes}, \textbf{Logistic Regression} và \textbf{Linear SVM}.
+    \item \textbf{Chương 2 --- Lab 2: Hồi quy Dự đoán Hành vi Mua sắm Khách hàng (\texttt{customer\_shopping\_behavior}):} Dự đoán biến mục tiêu liên tục \texttt{Purchase Amount (INR)} trên tập dữ liệu giao dịch bán lẻ gồm \textbf{10.000 giao dịch thô} (26 thuộc tính; còn \textbf{2.238 mẫu hoàn chỉnh} với \textbf{107 đặc trưng} sau bước loại bỏ giá trị khuyết và One-Hot Encoding). Bốn mô hình hồi quy được cài đặt hoàn toàn từ đầu: \textbf{Linear Regression} (Gradient Descent), \textbf{Decision Tree Regressor} (Variance Reduction), \textbf{Random Forest Regressor} (Bagging) và \textbf{Gradient Boosting Regressor} (Residual Fitting).
+    \item \textbf{Chương 3 --- Lab 3: Phân cụm Khách hàng Trung tâm Thương mại (\texttt{customer\_segmentation}):} Thực hiện phân khúc không giám sát trên \textbf{15.079 hồ sơ khách hàng} với ba đặc trưng số chuẩn hóa Z-score (\texttt{Age}, \texttt{Annual Income}, \texttt{Spending Score}) thông qua ba thuật toán tự viết bằng NumPy/Pandas: \textbf{Agglomerative Hierarchical Clustering}, \textbf{DBSCAN} và \textbf{K-Medoids (PAM)}, cùng ba chỉ số đánh giá nội tại tự cài đặt: \textbf{Silhouette Score}, \textbf{Davies--Bouldin Index (DBI)} và \textbf{Calinski--Harabasz Index (CHI)}.
+\end{enumerate}
+
+\section*{2. Kiến trúc Pipeline Chuẩn hóa Xuyên suốt 3 Dự án}
+Một điểm nhấn kỹ thuật xuyên suốt cả ba bài thực hành của Team 2 là sự đồng bộ về kiến trúc mã nguồn mô-đun theo hướng kỹ nghệ Học máy (\textit{ML Engineering}). Thay vì viết toàn bộ mã rời rạc trong một tệp notebook duy nhất, mỗi dự án đều tách biệt rõ các tầng trách nhiệm: dữ liệu thô và dữ liệu đã xử lý (\texttt{data/raw/}, \texttt{data/processed/}), mã nguồn theo từng công đoạn (\texttt{src/eda.py}, \texttt{src/preprocess.py}, \texttt{src/models.py}, \texttt{src/train.py}, \texttt{src/evaluate.py}, \texttt{src/predict.py}), lưu trữ hiện vật mô hình tuần tự hóa (\texttt{models/*.pkl}), tài liệu kỹ thuật (\texttt{docs/note.md}), notebook tương tác (\texttt{notebooks/}) và thư mục xuất biểu đồ/bảng đánh giá (\texttt{reports/}).
+
+\begin{workflowbox}
+\centering\small
+\textbf{1. EDA} (\texttt{eda.py}) $\longrightarrow$ \textbf{2. Tiền xử lý} (\texttt{preprocess.py}) $\longrightarrow$ \textbf{3. Thuật toán từ đầu} (\texttt{models.py}) $\longrightarrow$ \textbf{4. Huấn luyện} (\texttt{train.py}) $\longrightarrow$ \textbf{5. Đánh giá} (\texttt{evaluate.py}) $\longrightarrow$ \textbf{6. Suy luận} (\texttt{predict.py})
+\end{workflowbox}
+
+Toàn bộ mã nguồn cài đặt, tập dữ liệu xử lý, mô hình đã huấn luyện và biểu đồ thực nghiệm của ba bài thực hành được công khai tại hệ thống kho lưu trữ GitHub của nhóm (Bảng~\ref{tab:exec_repos}).
+
+\begin{table}[!htbp]
+\centering
+\caption{Danh mục kho mã nguồn GitHub chính thức của 3 bài thực hành (Team 2)}
+\label{tab:exec_repos}
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l L{4.2cm} L{9.0cm}}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Bài Lab} & \color{white}\textbf{Tên dự án} & \color{white}\textbf{Đường dẫn GitHub (Mở trực tiếp / Clone)} \\
+\midrule
+\textbf{Lab 1} & SMS Spam Classification & \url{https://github.com/nguyenhuy1232006-collab/sms-spam-classification} \\
+\rowcolor{tablerow}
+\textbf{Lab 2} & Customer Shopping Behavior & \url{https://github.com/nguyenhuy1232006-collab/customer-shopping-behavior} \\
+\textbf{Lab 3} & Customer Segmentation & \url{https://github.com/nguyenhuy1232006-collab/customer-segmentation-lab3} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section*{3. Bảng Tổng hợp So sánh Ba Dự án Thực hành}
+Bảng~\ref{tab:exec_summary} tóm tắt đối chiếu quy mô dữ liệu, cấu trúc đặc trưng, nhóm thuật toán tự cài đặt và những phát hiện thực nghiệm then chốt được trích xuất trực tiếp từ mã nguồn và kết quả chạy thực tế của từng dự án.
+
+\begin{table}[!htbp]
+\centering
+\caption{Tổng hợp đối chiếu dữ liệu, mô hình và kết quả cốt lõi qua 3 dự án thực hành của Team 2}
+\label{tab:exec_summary}
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l L{3.3cm} L{4.2cm} L{6.2cm}}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Dự án} & \color{white}\textbf{Bài toán \& Dữ liệu} & \color{white}\textbf{Mô hình tự cài đặt (NumPy)} & \color{white}\textbf{Kết quả Thực nghiệm \& Phát hiện Cốt lõi} \\
+\midrule
+\textbf{Lab 1} & Phân loại nhị phân văn bản (\texttt{SMSSpamCollection}: 5.572 tin nhắn; 4.457 Train / 1.115 Test; 3.000 chiều TF-IDF) & Gaussian Naive Bayes, Logistic Regression (GD), Linear SVM (Hinge Loss + $L_2$) & \textbf{Gaussian NB} đạt $\text{Acc}=85{,}29\%$, \textbf{Recall Spam} $=87{,}25\%$ ($130/149$), $\text{F1}=0{,}6132$. \textbf{LR} và \textbf{SVM} đạt $\text{Acc}=86{,}64\%$ nhưng $\text{Recall}=0\%$ (dự đoán toàn bộ là Ham) --- minh họa rõ \textit{Nghịch lý Accuracy} trên dữ liệu mất cân bằng và thưa ($99{,}60\%$ bằng $0$). \\
+\rowcolor{tablerow}
+\textbf{Lab 2} & Hồi quy giá trị đơn hàng (\texttt{customer\_shopping\_behavior}: 10.000 dòng thô / 2.238 dòng sạch; 1.790 Train / 448 Test; 107 đặc trưng One-Hot) & Linear Regression (GD), Decision Tree (CART), Random Forest (Bagging), Gradient Boosting & Trong kịch bản script (\texttt{evaluation\_metrics.csv}), \textbf{Linear Regression} dẫn đầu với $\text{RMSE}=1.427{,}48$, $\text{MAE}=772{,}17$, $R^2=0{,}2498$. Kiểm định chéo phát hiện sai lệch chuẩn hóa giữa \texttt{train.py} và \texttt{evaluate.py}; khi đánh giá đồng nhất thang đo (\texttt{lab2.ipynb} và kiểm chứng \texttt{X\_test\_scaled}), các mô hình cây vượt trội rõ rệt (\textbf{Random Forest}: $\text{RMSE}=1.193{,}70$, $R^2=0{,}4754$; \textbf{Decision Tree} notebook: $\text{RMSE}=1.195{,}37$, $R^2=0{,}4739$). \\
+\textbf{Lab 3} & Phân cụm khách hàng (\texttt{Shopping Mall}: 15.079 bản ghi; 3 đặc trưng số chuẩn hóa Z-score: \texttt{Age}, \texttt{Annual Income}, \texttt{Spending Score}) & Agglomerative Hierarchical, DBSCAN, K-Medoids (PAM) + 3 chỉ số Silhouette, DBI, CHI tự viết & Ở cấu hình lưu báo cáo ($K=3$, \texttt{complete}, $\varepsilon=0{,}2, \text{min}=13$): \textbf{K-Medoids} đạt Silhouette cao nhất ($0{,}2377$; $\text{CHI}=5.015{,}77$; $0{,}63\text{ s}$) và \textbf{Hierarchical} đạt CHI cao nhất ($5.080{,}76$; Silhouette $=0{,}2365$; $0{,}02\text{ s}$) với 3 cụm cân bằng; \textbf{DBSCAN} tạo 20 cụm lệch mạnh và 1.207 điểm nhiễu ($8{,}00\%$, Silhouette $=-0{,}5765$). Thử nghiệm $K=5$ (\texttt{average}) nâng Silhouette Hierarchical lên $0{,}2579$. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{resultbox}
+\textbf{Ba Bài học Kỹ thuật Xuyên suốt Từ Thực nghiệm Thực tế:}
+\begin{enumerate}[leftmargin=1.8em, itemsep=3pt]
+    \item \textbf{Không bao giờ đánh giá mô hình bằng một chỉ số đơn lẻ:} Ở Lab 1, Accuracy $86{,}64\%$ của Logistic Regression và Linear SVM che giấu hoàn toàn việc bỏ sót $100\%$ tin nhắn Spam; ở Lab 3, Davies--Bouldin Index $1{,}2213$ của DBSCAN có vẻ thấp hơn nhưng Silhouette ($-0{,}5765$) và CHI ($27{,}42$) lập tức phơi bày sự phân mảnh cụm cực đoan.
+    \item \textbf{Tính nhất quán tiền xử lý giữa Huấn luyện và Đánh giá là sống còn:} Kiểm toán mã nguồn Lab 2 cho thấy chỉ một bất đồng nhỏ về việc áp dụng Min-Max Scaling giữa \texttt{src/train.py} và \texttt{src/evaluate.py} đã làm đảo ngược hoàn toàn $R^2$ của ba mô hình cây từ dương ($0{,}35$--$0{,}48$) xuống âm sâu ($-0{,}25$ đến $-5{,}25$).
+    \item \textbf{Hình học phân phối dữ liệu quyết định giới hạn trần của thuật toán:} Dữ liệu TF-IDF $99{,}60\%$ phần tử $0$ (Lab 1), biến mục tiêu lệch phải mạnh sau khi loại bỏ $77{,}62\%$ dòng khuyết (Lab 2), và phân phối gần như đồng nhất trong khối lập phương 3 chiều của 15.079 khách hàng (Lab 3) giải thích trực tiếp mọi hành vi hội tụ và ngưỡng hiệu năng quan sát được.
+\end{enumerate}
+\end{resultbox}

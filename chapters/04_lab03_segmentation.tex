@@ -1,0 +1,260 @@
+\chapter{Lab 3: Phân cụm Khách hàng Trung tâm Thương mại}
+
+\begin{problembox}
+Thiết kế và hiện thực hoàn toàn từ đầu bằng thuần \texttt{NumPy}/\texttt{Pandas} hệ thống \textbf{học không giám sát --- phân cụm khách hàng} (\textit{Customer Segmentation}) trên tập dữ liệu \textit{Shopping Mall Customer Segmentation Data} gồm \textbf{15.079 hồ sơ khách hàng} với ba đặc trưng số chuẩn hóa Z-score (\texttt{Age}, \texttt{Annual Income}, \texttt{Spending Score}). Hệ thống so sánh ba thuật toán thuộc ba trường phái khác nhau---\textbf{Agglomerative Hierarchical Clustering} (phân cấp), \textbf{DBSCAN} (mật độ) và \textbf{K-Medoids / PAM} (phân hoạch tâm thực)---thông qua bộ ba chỉ số nội tại tự viết gồm \textbf{Silhouette Score}, \textbf{Davies--Bouldin Index (DBI)} và \textbf{Calinski--Harabasz Index (CHI)}, kèm phân tích hồ sơ phân khúc và pipeline suy luận cho khách hàng mới.
+\end{problembox}
+
+\section{Bối cảnh Bài toán và Kiến trúc Pipeline}
+
+\subsection{Mục tiêu Nghiệp vụ Phân khúc Khách hàng}
+Trong quản trị bán lẻ và trung tâm thương mại, tập khách hàng có sự khác biệt lớn về độ tuổi, khả năng tài chính và mức độ sẵn sàng chi tiêu. Do không có sẵn nhãn phân khúc mục tiêu (\textit{unlabeled data}), bài toán được mô hình hóa dưới dạng \textbf{Phân cụm không giám sát} (\textit{Unsupervised Clustering}) nhằm khám phá các nhóm khách hàng đồng nhất nội tại, phục vụ thiết kế chương trình khách hàng thân thiết (VIP), tối ưu chiến dịch tiếp thị mục tiêu và quản trị tỷ lệ giữ chân khách hàng.
+
+\subsection{Kiến trúc Mô-đun của \texttt{customer\_segmentation}}
+Toàn bộ mã nguồn Lab 3 được lưu trữ công khai tại \url{https://github.com/nguyenhuy1232006-collab/customer-segmentation-lab3} và tách lớp chặt chẽ: \texttt{src/eda.py} (thống kê mô tả, kiểm tra ngoại lai IQR, biểu đồ phân phối và tương quan cặp), \texttt{src/preprocess.py} (làm sạch, mã hóa \texttt{Gender} và chuẩn hóa \texttt{StandardScaler}), \texttt{src/models.py} (hiện thực thủ công 3 lớp phân cụm kèm lấy mẫu \texttt{max\_samples} cho dữ liệu lớn), \texttt{src/train.py} (huấn luyện, đo thời gian và lưu \texttt{model\_*.pkl}, \texttt{training\_metadata.pkl}, \texttt{customer\_clustered.csv}), \texttt{src/evaluate.py} (tự tính Silhouette, DBI, CHI và xuất \texttt{metrics\_summary.csv}, \texttt{cluster\_profiles.csv}) và \texttt{src/predict.py} (gán cụm cho khách hàng mới).
+
+\begin{workflowbox}
+\centering\small
+\textbf{Raw CSV (15.079 $\times$ 5)} $\longrightarrow$ \textbf{EDA \& IQR Audit} $\longrightarrow$ \textbf{Z-Score Scaling (3D)} $\longrightarrow$ \textbf{Hierarchical / DBSCAN / K-Medoids} $\longrightarrow$ \textbf{Silhouette, DBI, CHI \& Profiles}
+\end{workflowbox}
+
+\section{Phân tích Khám phá Dữ liệu (EDA) và Tiền xử lý}
+
+\subsection{Hồ sơ Dữ liệu và Kiểm toán Ngoại lai IQR}
+Tập dữ liệu gốc \texttt{data/raw/Shopping Mall Customer Segmentation Data .csv} có kích thước \textbf{15.079 dòng $\times$ 5 cột} (\texttt{Customer ID}, \texttt{Age}, \texttt{Gender}, \texttt{Annual Income}, \texttt{Spending Score}), hoàn toàn sạch với \textbf{0 giá trị khuyết thiếu} và \textbf{0 dòng trùng lặp}. Tỷ lệ giới tính cân bằng gần như tuyệt đối với \textbf{7.595 Nam} ($50{,}37\%$) và \textbf{7.484 Nữ} ($49{,}63\%$). Bảng~\ref{tab:lab03_eda} tổng hợp thống kê mô tả và kết quả kiểm tra ngoại lai theo quy tắc $1{,}5 \times \text{IQR}$ trích xuất từ \texttt{reports/eda\_outliers\_summary.csv}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Thống kê mô tả và kiểm toán ngoại lai IQR trên 3 đặc trưng số ($N = 15.079$)}
+\label{tab:lab03_eda}
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r r r}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Đặc trưng} & \color{white}\textbf{TB} & \color{white}\textbf{ĐLC} & \color{white}\textbf{Min} & \color{white}\textbf{Q1} & \color{white}\textbf{Trung vị} & \color{white}\textbf{Q3} & \color{white}\textbf{Max} & \color{white}\textbf{IQR} & \color{white}\textbf{Outliers} \\
+\midrule
+\texttt{Age} (Tuổi)           & 54,19      & 21,12     & 18     & 36     & 54      & 72      & 90      & 36     & 0 \\
+\rowcolor{tablerow}
+\texttt{Annual Income} (USD)  & 109.742,88 & 52.249,43 & 20.022 & 64.141 & 109.190 & 155.008 & 199.974 & 90.867 & 0 \\
+\texttt{Spending Score} (1--100) & 50,59   & 28,73     & 1      & 26     & 51      & 75      & 100     & 49     & 0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/lab03/eda_distributions.png}
+    \caption{Histogram, KDE và Boxplot của 3 đặc trưng số}
+    \label{fig:lab03_dist}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.50\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/lab03/eda_pairwise_scatter.png}
+    \caption{Biểu đồ phân tán cặp phân màu theo \texttt{Gender}}
+    \label{fig:lab03_pair}
+\end{subfigure}
+\caption{Phân tích phân phối đơn biến và cấu trúc hình học không gian 3 chiều của tập dữ liệu khách hàng}
+\label{fig:lab03_eda}
+\end{figure}
+
+Quan sát Hình~\ref{fig:lab03_eda} mang lại một nhận định hình học cốt lõi quyết định cách diễn giải toàn bộ kết quả phân cụm: cả ba biến \texttt{Age} ($\approx U(18, 90)$), \texttt{Annual Income} ($\approx U(20.000, 200.000)$) và \texttt{Spending Score} ($\approx U(1, 100)$) đều tuân theo \textbf{phân phối gần như đồng nhất} (\textit{near-uniform distribution}), không có ngoại lai IQR ($0$ điểm ngoài khoảng $[Q_1 - 1{,}5\,\text{IQR},\; Q_3 + 1{,}5\,\text{IQR}]$) và gần như không tồn tại khe hở mật độ rõ rệt giữa các cặp biến (kể cả khi tách theo giới tính). Điều này đồng nghĩa dữ liệu lấp đầy tương đối đều một khối hộp 3 chiều thay vì tạo thành các đám mây tách biệt hoàn toàn.
+
+\subsection{Lựa chọn Đặc trưng và Chuẩn hóa Z-Score}
+Vì \texttt{Annual Income} có biên độ lên tới $179.952$ trong khi \texttt{Age} và \texttt{Spending Score} chỉ nằm trong biên độ dưới $100$, nếu tính trực tiếp khoảng cách Euclid trên thang gốc thì trục thu nhập sẽ áp đảo tuyệt đối ($> 99{,}9\%$) khoảng cách giữa hai khách hàng. Do đó, \texttt{src/preprocess.py} loại bỏ cột định danh \texttt{Customer ID}, mã hóa \texttt{Gender} (lưu \texttt{models/encoders.pkl}), chọn đúng ba đặc trưng số liên tục cốt lõi (\texttt{Age}, \texttt{Annual Income}, \texttt{Spending Score}) và áp dụng \textbf{StandardScaler (Z-score)}:
+\begin{equation}
+    z_{i, j} = \frac{x_{i, j} - \mu_j}{\sigma_j}, \qquad \forall j \in \{\text{Age},\; \text{Annual Income},\; \text{Spending Score}\}
+    \label{eq:lab03_zscore}
+\end{equation}
+đưa cả ba chiều về trung bình $0$ và phương sai đơn vị $1$, sau đó lưu kết quả vào \texttt{data/processed/customer\_scaled.csv} và \texttt{models/scaler.pkl}.
+
+\section{Cơ sở Lý thuyết và Cài đặt 3 Thuật toán Phân cụm Từ đầu}
+
+Tất cả các thuật toán trong \texttt{src/models.py} đều tái sử dụng hàm tính ma trận khoảng cách Euclid đôi một vector hóa bằng khai triển tích vô hướng để tối ưu tốc độ:
+\begin{equation}
+    D_{ij} = \|x_i - x_j\|_2 = \sqrt{\max\!\left(\|x_i\|_2^2 + \|x_j\|_2^2 - 2\,x_i^\top x_j,\; 0\right)}
+    \label{eq:lab03_euclid}
+\end{equation}
+
+\subsection{Agglomerative Hierarchical Clustering (\texttt{AgglomerativeHierarchicalClustering})}
+Thuật toán phân cụm phân cấp tích tụ từ dưới lên khởi tạo $n$ điểm là $n$ cụm đơn lẻ, sau đó lặp lại thao tác hợp nhất hai cụm $(A, B)$ có khoảng cách liên kết nhỏ nhất cho đến khi còn đúng $K = \texttt{n\_clusters}$ cụm. Mã nguồn hỗ trợ đầy đủ ba quy tắc cập nhật khoảng cách liên cụm (\textit{Lance--Williams}):
+\begin{equation}
+    d(A \cup B, C) = \begin{cases}
+        \min\!\big(d(A, C),\, d(B, C)\big), & \text{\texttt{linkage="single"}} \\[4pt]
+        \max\!\big(d(A, C),\, d(B, C)\big), & \text{\texttt{linkage="complete"}} \\[4pt]
+        \dfrac{|A|\,d(A, C) + |B|\,d(B, C)}{|A| + |B|}, & \text{\texttt{linkage="average"} (UPGMA)}
+    \end{cases}
+    \label{eq:lab03_linkage}
+\end{equation}
+Để vượt qua giới hạn bộ nhớ và thời gian $O(N^2)$--$O(N^3)$ trên $15.079$ điểm, cài đặt áp dụng kỹ thuật lấy mẫu đại diện có cố định seed (\texttt{max\_samples = min(800, 400) = 400}, \texttt{random\_state=42}) để học cấu trúc phân cấp và tính $K$ tâm cụm (\textit{centroids}), sau đó gán nhãn đồng loạt toàn bộ $15.079$ khách hàng theo tâm gần nhất qua hàm \texttt{predict()}.
+
+\subsection{DBSCAN (\texttt{CustomDBSCAN})}
+Thuật toán dựa trên mật độ \textit{Density-Based Spatial Clustering of Applications with Noise} không yêu cầu khai báo trước số cụm $K$ mà phụ thuộc vào hai siêu tham số: bán kính lân cận $\varepsilon$ (\texttt{eps}) và ngưỡng số điểm tối thiểu $m_{\min}$ (\texttt{min\_samples}). Tập lân cận của điểm $p$ được định nghĩa là $N_\varepsilon(p) = \{q \in \mathcal{D} : \|p - q\|_2 \le \varepsilon\}$. Một điểm $p$ là \textbf{điểm lõi} (\textit{core point}) nếu $|N_\varepsilon(p)| \ge m_{\min}$; là \textbf{điểm biên} (\textit{border point}) nếu không phải điểm lõi nhưng thuộc $N_\varepsilon(q)$ của một điểm lõi $q$; và là \textbf{điểm nhiễu} (\textit{noise}, nhãn \texttt{-1}) trong trường hợp còn lại. \texttt{CustomDBSCAN} sử dụng hàng đợi duyệt theo chiều rộng (\texttt{collections.deque}) trên toàn bộ ma trận khoảng cách $15.079 \times 15.079$ để mở rộng các vùng liên thông mật độ. Khi suy luận điểm mới (\texttt{predict}), điểm mới được gán nhãn của điểm lõi gần nhất nếu khoảng cách $\le \varepsilon$, ngược lại gán \texttt{-1}.
+
+\subsection{K-Medoids / PAM (\texttt{CustomKMedoids})}
+Khác với K-Means sử dụng tâm trung bình ảo (\textit{centroid}) dễ bị kéo lệch bởi ngoại lai, thuật toán \textit{Partitioning Around Medoids} (PAM) chọn $K$ điểm thực tế $M = \{m_1, \dots, m_K\} \subset \mathcal{D}$ làm đại diện cụm sao cho cực tiểu hóa tổng chi phí khoảng cách nội cụm:
+\begin{equation}
+    \mathcal{J}_{\text{PAM}}(M) = \sum_{i=1}^{n} \min_{k \in \{1,\dots,K\}} \|x_i - m_k\|_2
+    \label{eq:lab03_pam}
+\end{equation}
+Trong \texttt{CustomKMedoids}, thuật toán lấy mẫu con \texttt{max\_samples=800} (\texttt{random\_state=42}), khởi tạo ngẫu nhiên $K$ medoid ban đầu, rồi thực hiện vòng lặp hoán đổi tham lam cải thiện đầu tiên (\textit{first-improvement swap}) tối đa \texttt{max\_iter=30} lượt: nếu thay một medoid hiện tại bằng một điểm ứng viên giúp giảm tổng chi phí ít nhất $10^{-12}$ thì chấp nhận ngay phép hoán đổi. Sau khi hội tụ, toàn bộ $15.079$ khách hàng được gán về medoid gần nhất.
+
+\begin{pythoncode}[caption={Trích đoạn mã lõi cập nhật liên kết Hierarchical và hoán đổi PAM trong \texttt{src/models.py}}]
+# Hierarchical linkage update (single / complete / average)
+def _combine_cluster_dists(self, d_a, d_b, size_a, size_b):
+    if self.linkage == "single":
+        return np.minimum(d_a, d_b)
+    if self.linkage == "complete":
+        return np.maximum(d_a, d_b)
+    return (d_a * size_a + d_b * size_b) / (size_a + size_b)
+
+# K-Medoids (PAM) first-improvement swap step
+for m_pos in range(self.n_clusters):
+    for candidate in range(n):
+        if candidate in medoid_set:
+            continue
+        trial_medoids = current_medoids.copy()
+        trial_medoids[m_pos] = candidate
+        _, trial_cost = self._assign_and_cost(dist_matrix, trial_medoids)
+        if trial_cost < current_cost - 1e-12:
+            current_medoids, current_cost, improved = trial_medoids, trial_cost, True
+            break
+\end{pythoncode}
+
+\subsection{Ba Chỉ số Đánh giá Nội tại Tự cài đặt (\texttt{src/evaluate.py})}
+Vì bài toán không có nhãn thật, \texttt{src/evaluate.py} tự cài đặt thuần \texttt{NumPy} ba tiêu chuẩn đánh giá không giám sát (đều loại trừ điểm nhiễu nhãn \texttt{-1}):
+\begin{enumerate}[leftmargin=1.8em, itemsep=3pt]
+    \item \textbf{Silhouette Score ($[-1, 1]$, càng cao càng tốt; tính trên mẫu con $3.000$ điểm):}
+    \begin{equation}
+        s(i) = \frac{b(i) - a(i)}{\max\big(a(i),\, b(i)\big)}, \qquad S = \frac{1}{m}\sum_{i=1}^{m} s(i)
+        \label{eq:lab03_sil}
+    \end{equation}
+    với $a(i)$ là khoảng cách trung bình từ $i$ đến các điểm cùng cụm và $b(i)$ là khoảng cách trung bình nhỏ nhất tới một cụm khác.
+    \item \textbf{Davies--Bouldin Index (DBI $\ge 0$, càng thấp càng tốt):}
+    \begin{equation}
+        \text{DBI} = \frac{1}{K}\sum_{i=1}^{K} \max_{j \neq i} \frac{S_i + S_j}{\|c_i - c_j\|_2}, \qquad S_i = \frac{1}{|C_i|}\sum_{x \in C_i} \|x - c_i\|_2
+        \label{eq:lab03_dbi}
+    \end{equation}
+    \item \textbf{Calinski--Harabasz Index (CHI $> 0$, càng cao càng tốt):}
+    \begin{equation}
+        \text{CHI} = \frac{\text{BSS} / (K - 1)}{\text{WSS} / (N_{\text{valid}} - K)} = \frac{\sum_{k=1}^{K} |C_k|\,\|c_k - \bar{x}\|_2^2}{\sum_{k=1}^{K}\sum_{x \in C_k}\|x - c_k\|_2^2} \cdot \frac{N_{\text{valid}} - K}{K - 1}
+        \label{eq:lab03_chi}
+    \end{equation}
+\end{enumerate}
+
+\section{Kết quả Thực nghiệm, Khảo sát Tham số và Hồ sơ Phân khúc}
+
+\subsection{Kết quả Định lượng Chính (\texttt{reports/metrics\_summary.csv})}
+Phiên huấn luyện chuẩn lưu trong \texttt{models/training\_metadata.pkl} và \texttt{reports/metrics\_summary.csv} sử dụng cấu hình \texttt{n\_clusters=3}, \texttt{linkage="complete"}, \texttt{eps=0.2}, \texttt{min\_samples=13}, \texttt{max\_iter=30}, \texttt{max\_samples=800}, \texttt{random\_state=42}. Bảng~\ref{tab:lab03_metrics} trình bày toàn bộ chỉ số định lượng và thời gian huấn luyện thực tế; Hình~\ref{fig:lab03_eval_bars} và Hình~\ref{fig:lab03_scatter} trực quan hóa so sánh đa chỉ số và phân bố cụm trên mặt phẳng (\texttt{Annual Income}, \texttt{Spending Score}).
+
+\begin{table}[!htbp]
+\centering
+\caption{Tổng hợp chỉ số đánh giá 3 thuật toán phân cụm trên 15.079 khách hàng (\texttt{reports/metrics\_summary.csv})}
+\label{tab:lab03_metrics}
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r r}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Mô hình} & \color{white}\textbf{Silhouette ($\uparrow$)} & \color{white}\textbf{DBI ($\downarrow$)} & \color{white}\textbf{CHI ($\uparrow$)} & \color{white}\textbf{Số cụm} & \color{white}\textbf{Nhiễu (\texttt{-1})} & \color{white}\textbf{Cụm nhỏ nhất} & \color{white}\textbf{Cụm lớn nhất} & \color{white}\textbf{Thời gian (s)} \\
+\midrule
+\textbf{Hierarchical} (\texttt{complete}, $K=3$) & 0,2365          & 1,3293          & \textbf{5.080,76} & 3  & 0 (0,00\%)     & 4.764 & 5.383  & \textbf{0,02} \\
+\rowcolor{tablerow}
+DBSCAN ($\varepsilon=0{,}2, m_{\min}=13$)        & $-0{,}5765$     & 1,2213$^*$      & 27,42             & 20 & 1.207 (8,00\%) & 2     & 13.549 & 5,37          \\
+\textbf{K-Medoids (PAM)} ($K=3$)                 & \textbf{0,2377} & 1,3437          & 5.015,77          & 3  & 0 (0,00\%)     & 4.235 & 6.046  & 0,63          \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+{\footnotesize \textit{$^*$Lưu ý:} Chỉ số DBI của DBSCAN thấp cục bộ do $19$ cụm ngoại vi siêu nhỏ ($2$--$79$ điểm) có độ phân tán $S_i$ rất nhỏ quanh một siêu cụm khổng lồ $13.549$ điểm; Silhouette ($-0{,}5765$) và CHI ($27{,}42$) khẳng định cấu trúc cụm của DBSCAN bị phân mảnh nghiêm trọng.}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/lab03/metrics_comparison.png}\\[0.3cm]
+\includegraphics[width=0.68\textwidth]{figures/lab03/silhouette_comparison.png}
+\caption{So sánh đồng thời Silhouette, Davies--Bouldin và Calinski--Harabasz (trên) và đối chiếu riêng Silhouette Score (dưới)}
+\label{fig:lab03_eval_bars}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/lab03/clusters_scatter.png}
+\caption{Trực quan hóa phân bố cụm của 3 thuật toán trên mặt phẳng \texttt{Annual Income} vs. \texttt{Spending Score}}
+\label{fig:lab03_scatter}
+\end{figure}
+
+\subsection{Khảo sát Độ nhạy Siêu tham số ($K=5$ với \texttt{average} và dò $\varepsilon$ của DBSCAN)}
+Bên cạnh cấu hình lưu trữ $K = 3$ ở Bảng~\ref{tab:lab03_metrics}, tài liệu thực nghiệm \texttt{docs/note.md} ghi nhận đầy đủ quá trình thử nghiệm mở rộng với $K = 5$ (sử dụng \texttt{linkage="average"} mặc định của \texttt{src/models.py}) và dò tham số mật độ $\varepsilon$ cho DBSCAN (Bảng~\ref{tab:lab03_sensitivity}).
+
+\begin{table}[!htbp]
+\centering
+\caption{Khảo sát so sánh cấu hình $K=5$ (\texttt{average}) và độ nhạy bán kính $\varepsilon$ của DBSCAN (trích từ \texttt{docs/note.md} và \texttt{metrics\_summary.csv})}
+\label{tab:lab03_sensitivity}
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l L{4.0cm} r r r L{4.6cm}}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Thuật toán} & \color{white}\textbf{Cấu hình thử nghiệm} & \color{white}\textbf{Số cụm} & \color{white}\textbf{Nhiễu (\texttt{-1})} & \color{white}\textbf{Silhouette} & \color{white}\textbf{Nhận xét cấu trúc phân cụm} \\
+\midrule
+Hierarchical & $K=5$, \texttt{linkage="average"} & 5 & 0 (0,00\%) & \textbf{0,2579} & 5 cụm cân đối ($2.555$--$3.456$ điểm/cụm), chạy $\approx 0{,}03\text{ s}$. \\
+\rowcolor{tablerow}
+K-Medoids    & $K=5$, \texttt{max\_iter=30}      & 5 & 0 (0,00\%) & 0,2471          & 5 cụm cân đối ($2.484$--$3.367$ điểm/cụm), chạy $\approx 1{,}00$--$1{,}21\text{ s}$. \\
+\midrule
+DBSCAN & $\varepsilon=0{,}70,\; m_{\min}=5$  & 1  & 0 (0,00\%)       & $-1{,}0000$ & Toàn bộ $15.079$ điểm dính liền thành 1 khối duy nhất. \\
+\rowcolor{tablerow}
+DBSCAN & $\varepsilon=0{,}25,\; m_{\min}=15$ & 1  & 5 (0,03\%)       & $-1{,}0000$ & $15.074$ điểm vẫn gộp thành 1 cụm chính, không tính được $b(i)$. \\
+DBSCAN & $\varepsilon=0{,}20,\; m_{\min}=13$ & 20 & 1.207 (8,00\%)   & $-0{,}5765$ & 1 siêu cụm $13.549$ điểm + 19 cụm nhỏ ngoại vi ($2$--$79$ điểm). \\
+\rowcolor{tablerow}
+DBSCAN & $\varepsilon=0{,}20,\; m_{\min}=15$ & 77 & 3.107 (20,60\%)  & ---         & Vỡ vụn thành 77 cụm lắt nhắt, tỷ lệ nhiễu tăng vọt. \\
+DBSCAN & $\varepsilon=0{,}15,\; m_{\min}=15$ & 9  & 14.897 (98,79\%) & ---         & Gần như toàn bộ tập dữ liệu bị gán nhãn nhiễu. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{notebox}
+\textbf{Tại sao DBSCAN gặp hiện tượng chuyển pha đột ngột (\textit{Percolation Collapse}) trên tập 15.079 khách hàng?}
+Vì dữ liệu phân bố gần như đồng nhất trong khối lập phương 3 chiều chuẩn hóa ($z \in [-1{,}73,\; +1{,}73]^3$, thể tích $\approx 41{,}5$), khoảng cách tới láng giềng thứ $13$--$15$ của hầu hết mọi điểm đều tập trung rất hẹp quanh ngưỡng $\varepsilon \approx 0{,}20$--$0{,}25$. Chỉ cần tăng $\varepsilon$ vượt nhẹ ngưỡng thẩm thấu ($\ge 0{,}25$), toàn bộ điểm lõi liên thông thành một siêu cụm duy nhất; ngược lại chỉ cần giảm nhẹ ($\le 0{,}15$), $98{,}79\%$ điểm lập tức rơi xuống dưới ngưỡng mật độ và biến thành nhiễu. Trong các không gian phân bố đồng đều không có khe hở mật độ tự nhiên, các phương pháp phân hoạch hình học như \textbf{Hierarchical} và \textbf{K-Medoids} cho kết quả ổn định và dễ vận hành kinh doanh hơn hẳn.
+\end{notebox}
+
+\subsection{Hồ sơ Phân khúc Khách hàng (\texttt{reports/cluster\_profiles.csv}) và Suy luận Khách mới}
+Bảng~\ref{tab:lab03_profiles} trích xuất chính xác hồ sơ trung bình các cụm từ \texttt{reports/cluster\_profiles.csv} cho hai mô hình tối ưu nhất (Hierarchical và K-Medoids với $K=3$), kèm nhóm tiêu biểu của DBSCAN.
+
+\begin{table}[!htbp]
+\centering
+\caption{Hồ sơ trung bình các phân khúc khách hàng trích xuất từ \texttt{reports/cluster\_profiles.csv} ($N = 15.079$)}
+\label{tab:lab03_profiles}
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l c r r r r L{5.4cm}}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Mô hình} & \color{white}\textbf{Cụm} & \color{white}\textbf{Số lượng} & \color{white}\textbf{Tuổi TB} & \color{white}\textbf{Thu nhập TB} & \color{white}\textbf{Chi tiêu TB} & \color{white}\textbf{Diễn giải Chân dung Khách hàng} \\
+\midrule
+\multirow{3}{*}{\textbf{Hierarchical}}
+  & 0 & 4.932 (32,7\%) & 74,50 & 137.073,16 & 48,69 & Khách hàng cao tuổi, thu nhập cao, chi tiêu trung bình. \\
+  & 1 & 4.764 (31,6\%) & 35,64 & 145.037,72 & 54,84 & Khách trẻ--trung niên, thu nhập cao nhất, chi tiêu khá cao. \\
+  & 2 & 5.383 (35,7\%) & 52,00 & 53.466,17  & 48,57 & Khách trung niên, thu nhập thấp--trung bình, chi tiêu ổn định. \\
+\midrule
+\multirow{3}{*}{\textbf{K-Medoids}}
+  & 0 & 6.046 (40,1\%) & 55,15 & 103.809,47 & 21,98 & Thu nhập trung bình--khá nhưng chi tiêu rất tiết kiệm (\textit{Low Spenders}). \\
+  & 1 & 4.798 (31,8\%) & 56,50 & 158.909,30 & 67,66 & Thu nhập cao nhất kết hợp chi tiêu mạnh (\textit{VIP / High-Value}). \\
+  & 2 & 4.235 (28,1\%) & 50,21 & 62.510,98  & 72,10 & Thu nhập vừa phải nhưng điểm chi tiêu cao nhất (\textit{High-Engagement}). \\
+\midrule
+\multirow{3}{*}{\textbf{DBSCAN}}
+  & 0    & 13.549 (89,9\%) & 54,39 & 108.786,05 & 50,48 & Siêu cụm trung tâm bao trùm gần $90\%$ tập khách hàng. \\
+  & 1    & 79 (0,5\%)      & 22,66 & 184.021,65 & 91,65 & Vi cụm góc biên cực đoan: rất trẻ, thu nhập \& chi tiêu đỉnh cao. \\
+  & $-1$ & 1.207 (8,0\%)   & 54,08 & 115.010,48 & 50,31 & Các điểm rìa mật độ thấp bị gắn nhãn nhiễu (còn 18 vi cụm nhỏ khác). \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Nhìn vào Hình~\ref{fig:lab03_scatter} và Bảng~\ref{tab:lab03_profiles}, \textbf{K-Medoids ($K=3$)} phân tách trực tiếp và sắc nét trên hai chiều nghiệp vụ quan trọng nhất là \texttt{Annual Income} và \texttt{Spending Score} (tạo rõ 3 vùng: \textit{Tiết kiệm} điểm chi tiêu $21{,}98$; \textit{VIP} thu nhập $158{,}9\text{k}$ \& chi tiêu $67{,}66$; và \textit{Tiêu dùng mạnh} thu nhập $62{,}5\text{k}$ \& chi tiêu $72{,}10$), trong khi \textbf{Hierarchical ($K=3$)} phân tách mạnh theo trục \texttt{Age} ($74{,}5$ vs. $35{,}6$) kết hợp thu nhập (vì thế trên mặt phẳng chiếu 2D thu nhập--chi tiêu hai cụm $0$ và $1$ chồng lấn nhau theo chiều tuổi).
+
+Cuối cùng, kiểm thử luồng suy luận \texttt{src/predict.py} trên $3$ khách hàng mẫu lưu tại \texttt{data/processed/new\_customers\_predicted.csv} (như \texttt{Age=25, Annual Income=40, Spending Score=75} $\to$ Hierarchical cụm \texttt{2}, K-Medoids cụm \texttt{2}, DBSCAN \texttt{-1}; \texttt{Age=52, Annual Income=95, Spending Score=20} $\to$ Hierarchical \texttt{2}, K-Medoids \texttt{0}, DBSCAN \texttt{-1}) cũng giúp phát hiện một chi tiết triển khai quan trọng: giá trị đầu vào thử nghiệm trong khối \texttt{\_\_main\_\_} của \texttt{src/predict.py} đang nhập \texttt{Annual Income} theo đơn vị nghìn USD (\texttt{40, 95, 60}) thay vì đơn vị USD gốc của bộ dữ liệu (\texttt{20.022--199.974}), khiến Z-score của thu nhập lệch về $-2{,}1$ và bị DBSCAN loại ngay thành nhiễu (\texttt{-1}). Chuẩn hóa đồng nhất đơn vị đầu vào ở bước kiểm định dữ liệu (\textit{schema validation}) là điểm cần bổ sung khi đưa mô hình vào vận hành thực tế.

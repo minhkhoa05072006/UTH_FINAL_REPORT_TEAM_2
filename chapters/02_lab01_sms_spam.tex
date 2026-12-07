@@ -1,0 +1,197 @@
+\chapter{Lab 1: Phân loại Tin nhắn Rác (SMS Spam Classification)}
+
+\begin{problembox}
+Xây dựng, tự cài đặt từ đầu bằng thuần \texttt{NumPy} và đánh giá thực nghiệm hệ thống \textbf{phân loại nhị phân văn bản có giám sát} trên bộ dữ liệu \textit{UCI SMS Spam Collection} ($5.572$ tin nhắn thô) nhằm phân tách tin nhắn hợp lệ (\textbf{Ham}, nhãn \texttt{0}) khỏi tin nhắn rác/lừa đảo (\textbf{Spam}, nhãn \texttt{1}). Quy trình trích xuất đặc trưng sử dụng ma trận TF-IDF $3.000$ chiều khớp riêng trên tập huấn luyện và so sánh ba thuật toán kinh điển tự viết: \textbf{Gaussian Naive Bayes}, \textbf{Logistic Regression} và \textbf{Linear SVM}.
+\end{problembox}
+
+\section{Bối cảnh Bài toán và Mục tiêu Kỹ thuật}
+
+\subsection{Bối cảnh Ứng dụng Thực tế}
+Tin nhắn rác (SMS Spam) là kênh phát tán phổ biến của quảng cáo không mong muốn, đường dẫn giả mạo (\textit{smishing}) và các kịch bản lừa đảo tài chính trên thiết bị di động. Khác với bài toán phân loại cân bằng thông thường, bài toán lọc tin nhắn rác mang đặc trưng \textbf{mất cân bằng lớp mạnh} (tin nhắn hợp lệ chiếm đa số áp đảo) và \textbf{chi phí sai lầm bất đối xứng}:
+\begin{itemize}[leftmargin=1.8em, itemsep=3pt]
+    \item \textbf{Dương tính giả (False Positive --- FP):} Chặn nhầm tin nhắn quan trọng (mã OTP, thông báo ngân hàng, liên lạc công việc) thành Spam, gây gián đoạn trực tiếp trải nghiệm người dùng.
+    \item \textbf{Âm tính giả (False Negative --- FN):} Để lọt tin nhắn lừa đảo vào hộp thư đến, đặt người dùng trước nguy cơ an toàn thông tin.
+\end{itemize}
+Do đó, việc chỉ quan sát độ chính xác tổng thể (\textit{Accuracy}) trên dữ liệu mất cân bằng có thể dẫn đến kết luận sai lệch nghiêm trọng; mô hình cần được kiểm định đồng thời trên Ma trận nhầm lẫn (\textit{Confusion Matrix}), Precision, Recall và F1-Score của lớp Spam.
+
+\subsection{Kiến trúc Dự án \texttt{SMS\_SPAM}}
+Mã nguồn Lab 1 được lưu trữ công khai tại \url{https://github.com/nguyenhuy1232006-collab/sms-spam-classification} và tổ chức thành các mô-đun độc lập gồm \texttt{src/eda.py} (khám phá và thống kê độ dài ký tự), \texttt{src/preprocess.py} (mã hóa nhãn, chia tập phân tầng và vector hóa TF-IDF), \texttt{src/models.py} (cài đặt 3 thuật toán thuần NumPy), \texttt{src/train.py} (huấn luyện và lưu tệp \texttt{.pkl}), \texttt{src/evaluate.py} (chấm điểm và in \texttt{classification\_report}) và \texttt{src/predict.py} (suy luận tin nhắn mới).
+
+\begin{workflowbox}
+\centering\small
+\textbf{SMSSpamCollection (5.572)} $\longrightarrow$ \textbf{Stratified 80/20 Split} $\longrightarrow$ \textbf{TF-IDF (3.000 từ)} $\longrightarrow$ \textbf{3 Mô hình NumPy} $\longrightarrow$ \textbf{Confusion Matrix \& Đánh giá}
+\end{workflowbox}
+
+\section{Phân tích Khám phá Dữ liệu (EDA) và Tiền xử lý}
+
+\subsection{Hồ sơ Dữ liệu và Thống kê Mô tả}
+Tập dữ liệu gốc \texttt{data/raw/SMSSpamCollection} lưu dưới định dạng phân cách bằng ký tự Tab (\texttt{\textbackslash t}), không có dòng tiêu đề, gồm $2$ cột: \texttt{label} (\texttt{ham}/\texttt{spam}) và \texttt{message} (nội dung tin nhắn văn bản). Kiểm toán định lượng từ \texttt{src/eda.py} và dữ liệu gốc ghi nhận các đặc trưng thống kê chi tiết tại Bảng~\ref{tab:lab01_eda}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Thống kê khám phá tập dữ liệu UCI SMS Spam Collection ($N = 5.572$)}
+\label{tab:lab01_eda}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{l r r r r r r r}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Nhóm dữ liệu} & \color{white}\textbf{Số mẫu} & \color{white}\textbf{Tỷ lệ (\%)} & \color{white}\textbf{TB ký tự} & \color{white}\textbf{Độ lệch chuẩn} & \color{white}\textbf{Min} & \color{white}\textbf{Trung vị} & \color{white}\textbf{Max} \\
+\midrule
+Ham (Nhãn 0)      & 4.825 & 86,59\% & 71,48  & 58,44 & 2  & 52  & 910 \\
+\rowcolor{tablerow}
+Spam (Nhãn 1)     & 747   & 13,41\% & 138,67 & 28,87 & 13 & 149 & 223 \\
+\midrule
+\textbf{Toàn tập} & \textbf{5.572} & \textbf{100,00\%} & \textbf{80,49} & \textbf{59,94} & \textbf{2} & \textbf{62} & \textbf{910} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hai phát hiện đáng chú ý từ bước EDA được minh họa trực quan trên Hình~\ref{fig:lab01_eda}:
+\begin{itemize}[leftmargin=1.8em, itemsep=3pt]
+    \item \textbf{Mất cân bằng lớp rõ rệt:} Tỷ lệ Ham/Spam xấp xỉ $6{,}46 : 1$ ($86{,}59\%$ so với $13{,}41\%$). Tập dữ liệu không có giá trị khuyết thiếu (\texttt{0 null}), tuy nhiên tồn tại $403$ dòng tin nhắn trùng lặp hoàn toàn (được giữ nguyên trong pipeline gốc của \texttt{src/preprocess.py}).
+    \item \textbf{Khác biệt hình thái độ dài tin nhắn:} Tin nhắn Ham thường ngắn gọn (trung vị $52$ ký tự, $Q_1 = 33$, $Q_3 = 93$), trong khi tin nhắn Spam dài gấp gần $2$ lần trung bình ($138{,}67$ ký tự) và tập trung rất chặt quanh ngưỡng $133$--$157$ ký tự (trung vị $149$) nhằm tận dụng tối đa giới hạn $160$ ký tự của một bản tin SMS tiêu chuẩn để chèn lời kêu gọi hành động, số điện thoại hoặc đường dẫn.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.47\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/lab01/class_distribution.png}
+    \caption{Phân bố mất cân bằng hai lớp Ham và Spam}
+    \label{fig:lab01_class_dist}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.51\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/lab01/message_length_distribution.png}
+    \caption{Phân phối độ dài ký tự theo từng nhãn}
+    \label{fig:lab01_len_dist}
+\end{subfigure}
+\caption{Kết quả phân tích khám phá (EDA) tập dữ liệu \texttt{SMSSpamCollection}}
+\label{fig:lab01_eda}
+\end{figure}
+
+\subsection{Quy trình Tiền xử lý và Vector hóa TF-IDF Chống Rò rỉ Dữ liệu}
+Trong \texttt{src/preprocess.py}, dữ liệu đi qua các bước chuẩn hóa chặt chẽ:
+\begin{enumerate}[leftmargin=1.8em, itemsep=3pt]
+    \item \textbf{Mã hóa nhãn mục tiêu:} Ánh xạ nhị phân \texttt{ham} $\mapsto 0$ và \texttt{spam} $\mapsto 1$.
+    \item \textbf{Phân chia Train/Test phân tầng (\textit{Stratified Split}):} Chia tỷ lệ $80\% / 20\%$ với \texttt{random\_state=42} và \texttt{stratify=df['label\_numb']}. Kết quả thu được tập huấn luyện gồm \textbf{4.457 mẫu} ($3.859$ Ham / $598$ Spam; $86{,}58\% / 13{,}42\%$) và tập kiểm thử gồm \textbf{1.115 mẫu} ($966$ Ham / $149$ Spam; $86{,}64\% / 13{,}36\%$).
+    \item \textbf{Trích xuất đặc trưng TF-IDF ($3.000$ chiều):} Sử dụng \texttt{TfidfVectorizer(max\_features=3000)}. Bộ tách từ chỉ được khớp trên tập huấn luyện (\texttt{fit\_transform(X\_train)}) rồi mới biến đổi tập kiểm thử (\texttt{transform(X\_test)}), ngăn ngừa tuyệt đối rò rỉ thống kê IDF từ tập Test. Trọng số TF-IDF của từ $t$ trong văn bản $d$ được tính theo chuẩn hóa $L_2$:
+    \begin{equation}
+        \text{TF-IDF}(t, d) = \text{tf}(t, d) \times \left(\ln\frac{1 + N_{\text{train}}}{1 + \text{df}(t)} + 1\right), \qquad \tilde{x}_{d, t} = \frac{\text{TF-IDF}(t, d)}{\sqrt{\sum_{k=1}^{V} \text{TF-IDF}(k, d)^2}}
+        \label{eq:lab01_tfidf}
+    \end{equation}
+    trong đó $V = 3.000$ là kích thước từ vựng được giữ lại. Ma trận thu được (\texttt{X\_train.npy} kích thước $4.457 \times 3.000$ và \texttt{X\_test.npy} kích thước $1.115 \times 3.000$) có độ thưa cực cao với \textbf{99,60\% phần tử bằng 0}. Bộ vector hóa được tuần tự hóa tại \texttt{models/vectorizer.pkl} để tái sử dụng khi suy luận.
+\end{enumerate}
+
+\section{Cơ sở Lý thuyết và Cài đặt Từ đầu (\texttt{src/models.py})}
+
+Cả ba mô hình phân loại đều được nhóm hiện thực trực tiếp bằng mảng \texttt{NumPy} mà không gọi bộ phân loại từ \texttt{scikit-learn}.
+
+\subsection{Gaussian Naive Bayes (\texttt{NaiveBayes})}
+Mô hình áp dụng Định lý Bayes kết hợp giả định độc lập có điều kiện giữa các đặc trưng TF-IDF liên tục $x_1, \dots, x_d$ khi biết lớp $y = c \in \{0, 1\}$. Với mỗi lớp $c$, mô hình ước lượng xác suất tiên nghiệm $\pi_c = N_c / N$, trung bình $\mu_{c,j}$ và phương sai làm mịn $\sigma_{c,j}^2 = \text{Var}(x_{i,j} \mid y_i = c) + \epsilon$ ($\epsilon = 10^{-9}$ tránh chia cho $0$). Để chống tràn số dưới (\textit{numerical underflow}) khi nhân $3.000$ mật độ xác suất nhỏ, quyết định phân loại được tính trên miền logarit:
+\begin{equation}
+    \hat{y}(x) = \arg\max_{c \in \{0, 1\}} \left[ \ln(\pi_c + 10^{-12}) - \frac{1}{2}\sum_{j=1}^{d} \ln\!\left(2\pi \sigma_{c,j}^2\right) - \frac{1}{2}\sum_{j=1}^{d} \frac{(x_j - \mu_{c,j})^2}{\sigma_{c,j}^2} \right]
+    \label{eq:lab01_gnb}
+\end{equation}
+
+\subsection{Logistic Regression (\texttt{LogisticRegressionScratch})}
+Mô hình phân biệt xác suất dự đoán xác suất hậu nghiệm $P(y=1 \mid x) = \sigma(z)$ thông qua tổ hợp tuyến tính $z = x^\top w + b$ và hàm kích hoạt Sigmoid có chặn biên $[-500, 500]$ chống tràn mũ:
+\begin{equation}
+    \hat{p}_i = \sigma(z_i) = \frac{1}{1 + e^{-\text{clip}(z_i, -500, 500)}}
+    \label{eq:lab01_sigmoid}
+\end{equation}
+Tham số $(w, b)$ được tối ưu bằng \textbf{Batch Gradient Descent} nhằm cực tiểu hóa hàm mất mát Binary Cross-Entropy:
+\begin{equation}
+    \mathcal{L}_{\text{BCE}}(w, b) = -\frac{1}{n}\sum_{i=1}^{n} \left[ y_i \ln \hat{p}_i + (1 - y_i)\ln(1 - \hat{p}_i) \right]
+    \label{eq:lab01_bce}
+\end{equation}
+với quy tắc cập nhật tại mỗi vòng lặp $\nabla_w = \frac{1}{n} X^\top (\hat{p} - y)$, $\nabla_b = \frac{1}{n}\sum_{i=1}^{n} (\hat{p}_i - y_i)$, $w \leftarrow w - \eta \nabla_w$, $b \leftarrow b - \eta \nabla_b$. Nhãn dự đoán được quyết định tại ngưỡng $0{,}5$: $\hat{y} = \mathbb{I}(\hat{p} > 0{,}5)$.
+
+\subsection{Linear Support Vector Machine (\texttt{SVMScratch})}
+Linear SVM tìm siêu phẳng phân tách $w^\top x - b = 0$ cực đại hóa lề mềm (\textit{soft margin}). Nhãn nhị phân được ánh xạ sang $\tilde{y}_i \in \{-1, +1\}$ (Ham $\mapsto -1$, Spam $\mapsto +1$) để cực tiểu hóa hàm mất mát Hinge Loss có điều chuẩn $L_2$:
+\begin{equation}
+    \mathcal{J}_{\text{SVM}}(w, b) = \lambda \|w\|_2^2 + \frac{1}{n}\sum_{i=1}^{n} \max\!\left(0,\; 1 - \tilde{y}_i (w^\top x_i - b)\right)
+    \label{eq:lab01_svm}
+\end{equation}
+Trong \texttt{SVMScratch.fit}, thuật toán thực hiện cập nhật hạ gradient ngẫu nhiên theo từng mẫu (\textit{Stochastic Sub-gradient Descent}):
+\begin{equation}
+    \begin{cases}
+        w \leftarrow w - \eta (2\lambda w), & \text{nếu } \tilde{y}_i (w^\top x_i - b) \ge 1 \\[4pt]
+        w \leftarrow w - \eta (2\lambda w - \tilde{y}_i x_i), \quad b \leftarrow b - \eta \tilde{y}_i, & \text{nếu } \tilde{y}_i (w^\top x_i - b) < 1
+    \end{cases}
+    \label{eq:lab01_svm_update}
+\end{equation}
+
+Đoạn mã dưới đây minh họa lõi tối ưu của ba lớp mô hình trích trực tiếp từ \texttt{SMS\_SPAM/src/models.py}:
+
+\begin{pythoncode}[caption={Trích đoạn mã lõi tính log-posterior (Gaussian NB) và cập nhật trọng số (Linear SVM) trong \texttt{src/models.py}}]
+# Gaussian Naive Bayes: vectorized log-posterior computation
+for idx, _ in enumerate(self.classes):
+    prior = np.log(self.priors[idx] + 1e-12)
+    mean, var = self.mean[idx], self.var[idx]
+    log_constant = -0.5 * np.sum(np.log(2.0 * np.pi * var))
+    log_exp = -0.5 * np.sum(((X_dense - mean) ** 2) / var, axis=1)
+    log_posteriors[:, idx] = prior + log_constant + log_exp
+
+# Linear SVM: per-sample sub-gradient update for L2-regularized Hinge Loss
+y_ = np.where(y <= 0, -1, 1)
+for _ in range(self.n_iters):
+    for idx, x_i in enumerate(X_dense):
+        condition = y_[idx] * (np.dot(x_i, self.w) - self.b) >= 1
+        if condition:
+            self.w -= self.lr * (2 * self.lambda_param * self.w)
+        else:
+            self.w -= self.lr * (2 * self.lambda_param * self.w - np.dot(x_i, y_[idx]))
+            self.b -= self.lr * y_[idx]
+\end{pythoncode}
+
+\section{Kết quả Thực nghiệm và Chẩn đoán So sánh}
+
+\subsection{Bảng Tổng hợp Chỉ số Đánh giá}
+Các mô hình được huấn luyện trên $4.457$ mẫu và kiểm thử trên $1.115$ mẫu ($966$ Ham, $149$ Spam) trong \texttt{notebooks/lab1.ipynb} (cấu hình: Gaussian NB không siêu tham số; Logistic Regression với $\eta = 0{,}1$, $n_{\text{iters}} = 500$; Linear SVM với $\eta = 0{,}001$, $\lambda = 0{,}01$, $n_{\text{iters}} = 100$) và lưu tại \texttt{models/*.pkl}. Bảng~\ref{tab:lab01_metrics} báo cáo đầy đủ các chỉ số thực tế thu được trên cả tập Train và tập Test.
+
+\begin{table}[!htbp]
+\centering
+\caption{Kết quả đánh giá 3 mô hình thuần NumPy trên tập kiểm thử SMS Spam ($N_{\text{test}} = 1.115$)}
+\label{tab:lab01_metrics}
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r r r}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Mô hình} & \color{white}\textbf{Train Acc} & \color{white}\textbf{Test Acc} & \color{white}\textbf{Prec (Spam)} & \color{white}\textbf{Rec (Spam)} & \color{white}\textbf{F1 (Spam)} & \color{white}\textbf{TN} & \color{white}\textbf{FP} & \color{white}\textbf{FN} & \color{white}\textbf{TP} \\
+\midrule
+\textbf{Gaussian Naive Bayes} & 91,29\% & 85,29\% & \textbf{47,27\%} & \textbf{87,25\%} & \textbf{0,6132} & 821 & 145 & \textbf{19} & \textbf{130} \\
+\rowcolor{tablerow}
+Logistic Regression (GD)      & 86,58\% & 86,64\% & 0,00\%           & 0,00\%           & 0,0000          & 966 & 0   & 149         & 0            \\
+Linear SVM (Hinge + $L_2$)    & 86,58\% & 86,64\% & 0,00\%           & 0,00\%           & 0,0000          & 966 & 0   & 149         & 0            \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Trên mẫu kiểm thử thực tế trong \texttt{notebooks/lab1.ipynb} (\textit{``Congratulations! You've won a free iPhone. Click here to claim your prize now.''}), chỉ duy nhất \textbf{Gaussian Naive Bayes} nhận diện chính xác là \textbf{SPAM}, trong khi cả \textbf{Logistic Regression} và \textbf{Linear SVM} đều phân loại nhầm sang \textbf{HAM}. Hình~\ref{fig:lab01_results} trực quan hóa so sánh Accuracy và ba ma trận nhầm lẫn tương ứng.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.68\textwidth]{figures/lab01/models_accuracy_comparison.png}\\[0.4cm]
+\includegraphics[width=\textwidth]{figures/lab01/confusion_matrices.png}
+\caption{Biểu đồ so sánh Accuracy (trên) và Ma trận nhầm lẫn của 3 mô hình trên tập kiểm thử ($N_{\text{test}} = 1.115$, dưới)}
+\label{fig:lab01_results}
+\end{figure}
+
+\subsection{Phân tích Chẩn đoán Chuyên sâu: Nghịch lý Accuracy và Cơ chế Hội tụ}
+
+\begin{notebox}
+\textbf{Tại sao Logistic Regression và Linear SVM đạt Accuracy 86,64\% nhưng Recall Spam = 0\%?}
+\begin{enumerate}[leftmargin=1.6em, itemsep=3pt]
+    \item \textbf{Nghịch lý Accuracy trên dữ liệu mất cân bằng (\textit{Accuracy Paradox}):} Vì lớp Ham chiếm đúng $966/1.115 = 86{,}64\%$ trên tập kiểm thử, một bộ phân loại tầm thường luôn dự đoán nhãn \texttt{0} (Ham) sẽ mặc nhiên đạt Accuracy $86{,}64\%$ mà không bắt được bất kỳ tin rác nào ($TP = 0, FN = 149$).
+    \item \textbf{Chưa hội tụ ở Batch GD của Logistic Regression:} Do ma trận TF-IDF chuẩn hóa $L_2$ có độ thưa $99{,}60\%$, giá trị từng thành phần $x_{ij}$ rất nhỏ và đạo hàm theo từng từ $\frac{1}{n}X^\top (\hat{p}-y)$ chỉ ở bậc $O(10^{-4})$. Trong khi đó, đạo hàm theo hệ số chặn $b$ nhanh chóng kéo $b$ về giá trị âm tương ứng tỷ lệ lớp ($\ln(0{,}134/0{,}866) \approx -1{,}87$). Với $\eta = 0{,}1$ và $500$ vòng lặp trong notebook (đặc biệt trong \texttt{src/train.py} còn tồn tại lỗi gõ \texttt{n\_iters=00}), vector trọng số $w$ chưa tăng kịp để đẩy xác suất $\sigma(Xw + b)$ vượt ngưỡng $0{,}5$.
+    \item \textbf{Suy giảm trọng số quá mức và trôi bias ở Linear SVM:} Trong \texttt{SVMScratch.fit}, bước điều chuẩn $w \leftarrow w - 2\eta\lambda w$ được thực hiện ở \emph{mỗi mẫu} ($4.457$ lần mỗi epoch), tạo hệ số co lũy thừa $(1 - 2\eta\lambda)^{4457}$ làm suy kiệt trọng số từ vựng, đồng thời sự áp đảo của nhãn $\tilde{y}_i = -1$ đẩy bias $b$ lên cao ($b = 0{,}994$ trong tệp \texttt{svm\_model.pkl}), khiến $x^\top w - b < 0$ với toàn bộ tập Test.
+    \item \textbf{Ưu và nhược điểm của Gaussian Naive Bayes:} Nhờ nghiệm đóng (\textit{closed-form}) ước lượng trực tiếp trong một lượt duyệt dữ liệu mà không cần tối ưu lặp, Gaussian NB không bị sụp đổ về lớp đa số và bắt được \textbf{130/149 tin rác (Recall = 87,25\%)}, đồng thời đạt Ham Precision $97{,}74\%$. Tuy nhiên, giả định phân phối chuẩn trên đặc trưng TF-IDF có $99{,}60\%$ giá trị $0$ khiến phương sai ước lượng cực nhỏ ở các từ hiếm, dẫn đến $145$ báo động giả ($\text{FPR} = 145/966 = 15{,}01\%$).
+\end{enumerate}
+\end{notebox}
+
+\subsection{Tổng kết So sánh và Khuyến nghị Cải tiến Lab 1}
+Trong phạm vi cài đặt thực tế của Lab 1, \textbf{Gaussian Naive Bayes} là mô hình duy nhất hoạt động hiệu quả về mặt nghiệp vụ phát hiện Spam ($\text{F1} = 0{,}6132$, $\text{Recall} = 87{,}25\%$), vượt xa hai mô hình tối ưu lặp khi chưa điều chỉnh trọng số lớp. Để nâng cao chất lượng hệ thống ở giai đoạn tiếp theo, cần thực hiện bốn cải tiến trọng tâm: (i) thay thế Gaussian NB bằng \textbf{Multinomial Naive Bayes} phù hợp bản chất tần suất từ rời rạc; (ii) sửa lỗi \texttt{n\_iters} trong \texttt{src/train.py}, áp dụng trọng số lớp (\textit{class-weighted loss}) và tăng tốc độ học/số vòng lặp cho Logistic Regression; (iii) chuẩn hóa hệ số điều chuẩn $\lambda$ theo kích thước tập huấn luyện cho Linear SVM; và (iv) loại bỏ $403$ bản tin trùng lặp trước khi chia Train/Test để tránh rò rỉ mẫu trùng.

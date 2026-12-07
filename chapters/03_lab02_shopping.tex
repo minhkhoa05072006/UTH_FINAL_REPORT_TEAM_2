@@ -1,0 +1,246 @@
+\chapter{Lab 2: Hồi quy Dự đoán Hành vi Mua sắm Khách hàng}
+
+\begin{problembox}
+Xây dựng hệ thống \textbf{hồi quy có giám sát trên dữ liệu dạng bảng} nhằm dự đoán giá trị đơn hàng liên tục \texttt{Purchase Amount (INR)} (đơn vị Rupee Ấn Độ trong tệp CSV gốc) từ tập dữ liệu \texttt{customer\_shopping\_behavior.csv} ($10.000$ giao dịch thô, $26$ thuộc tính). Bốn mô hình hồi quy đại diện cho ba họ phương pháp---tuyến tính (\textbf{Linear Regression}), cây đơn (\textbf{Decision Tree Regressor}) và học kết hợp (\textbf{Random Forest}, \textbf{Gradient Boosting})---được cài đặt hoàn toàn từ đầu bằng \texttt{NumPy} và đối chiếu toàn diện qua MAE, MSE, RMSE, MAPE, $R^2$ và Adjusted $R^2$.
+\end{problembox}
+
+\section{Bối cảnh Bài toán và Kiến trúc Hệ thống}
+
+\subsection{Ý nghĩa Nghiệp vụ Bán lẻ}
+Dự báo chính xác giá trị chi tiêu của từng giao dịch giúp doanh nghiệp thương mại điện tử và bán lẻ đa kênh (\textit{omnichannel}) tối ưu hóa chiến lược định giá động, phân bổ ngân sách khuyến mãi theo mùa lễ hội (\textit{Festival/Sale}), dự toán doanh thu ngắn hạn và cá nhân hóa gói gợi ý sản phẩm. Đây là bài toán \textbf{Hồi quy có giám sát} (\textit{Supervised Tabular Regression}), trong đó đầu vào là tổ hợp đa dạng các biến nhân khẩu học, thông tin sản phẩm, kênh bán hàng, phương thức thanh toán và lịch sử mua sắm, còn đầu ra là đại lượng thực liên tục $y \in \mathbb{R}_+$.
+
+\subsection{Cấu trúc Dự án \texttt{customer\_shopping\_behavior}}
+Mã nguồn Lab 2 được lưu trữ công khai tại \url{https://github.com/nguyenhuy1232006-collab/customer-shopping-behavior} và tuân thủ kiến trúc mô-đun gồm: \texttt{src/eda.py} (thống kê mô tả, kiểm tra khuyết thiếu và vẽ phân bố danh mục), \texttt{src/preprocess.py} (làm sạch, mã hóa One-Hot và tách tập), \texttt{src/models.py} (4 lớp hồi quy tự viết), \texttt{src/train.py} (chuẩn hóa và huấn luyện lưu \texttt{.pkl}), \texttt{src/evaluate.py} (tính 6 chỉ số hồi quy thuần NumPy và xuất CSV/biểu đồ), \texttt{src/predict.py} (suy luận đối chiếu trên 3 mẫu kiểm thử) và \texttt{notebooks/lab2.ipynb} (thực nghiệm tương tác).
+
+\begin{workflowbox}
+\centering\small
+\textbf{Raw CSV (10.000 $\times$ 26)} $\longrightarrow$ \textbf{DropNA (2.238)} $\longrightarrow$ \textbf{One-Hot (107 features)} $\longrightarrow$ \textbf{80/20 Split} $\longrightarrow$ \textbf{4 Mô hình NumPy} $\longrightarrow$ \textbf{MAE/RMSE/$R^2$}
+\end{workflowbox}
+
+\section{Phân tích Khám phá Dữ liệu (EDA) và Tiền xử lý}
+
+\subsection{Thống kê Mô tả và Kiểm toán Chất lượng Dữ liệu}
+Tập dữ liệu gốc \texttt{data/raw/customer\_shopping\_behavior.csv} gồm \textbf{10.000 giao dịch} và \textbf{26 cột} ($8$ cột số và $18$ cột chuỗi/phân loại), không có dòng trùng lặp (\texttt{0 duplicates}). Bảng~\ref{tab:lab02_eda_num} tóm tắt phân phối của $8$ thuộc tính số gốc, và Bảng~\ref{tab:lab02_missing} thống kê tình trạng khuyết thiếu dữ liệu.
+
+\begin{table}[!htbp]
+\centering
+\caption{Thống kê mô tả 8 thuộc tính số trên tập dữ liệu thô ($N = 10.000$)}
+\label{tab:lab02_eda_num}
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Thuộc tính số} & \color{white}\textbf{Trung bình} & \color{white}\textbf{Độ lệch chuẩn} & \color{white}\textbf{Min} & \color{white}\textbf{Q1 (25\%)} & \color{white}\textbf{Trung vị} & \color{white}\textbf{Q3 (75\%)} & \color{white}\textbf{Max} \\
+\midrule
+\texttt{Age} (Tuổi)                     & 38,28    & 12,13    & 18  & 28  & 38    & 49    & 59     \\
+\rowcolor{tablerow}
+\texttt{Quantity} (Số lượng)            & 1,43     & 0,76     & 1   & 1   & 1     & 2     & 4      \\
+\textbf{\texttt{Purchase Amount (INR)}} & \textbf{1.889,88} & \textbf{2.102,30} & \textbf{67} & \textbf{600} & \textbf{1.207} & \textbf{2.376} & \textbf{22.306} \\
+\rowcolor{tablerow}
+\texttt{Discount (\%)}                  & 32,92    & 21,44    & 0   & 12  & 33    & 52    & 70     \\
+\texttt{Shipping Charge (INR)}          & 41,49    & 64,31    & 0   & 0   & 0     & 79    & 199    \\
+\rowcolor{tablerow}
+\texttt{Delivery Time (Days)}           & 3,70     & 2,73     & 0   & 1   & 4     & 6     & 8      \\
+\texttt{Review Rating}                  & 3,87     & 0,91     & 1   & 3   & 4     & 5     & 5      \\
+\rowcolor{tablerow}
+\texttt{Previous Purchases}             & 3,21     & 3,95     & 0   & 0   & 2     & 4     & 28     \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Kiểm toán giá trị khuyết thiếu trong tập dữ liệu gốc ($N = 10.000$)}
+\label{tab:lab02_missing}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{l r r L{6.8cm}}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Cột dữ liệu} & \color{white}\textbf{Số dòng khuyết} & \color{white}\textbf{Tỷ lệ (\%)} & \color{white}\textbf{Nguyên nhân nghiệp vụ tiềm ẩn} \\
+\midrule
+\texttt{Festival/Sale}  & 6.788 & 67,88\% & Giao dịch diễn ra vào ngày thường (không thuộc đợt lễ hội). \\
+\rowcolor{tablerow}
+\texttt{Online Store}   & 2.249 & 22,49\% & Giao dịch thực hiện tại cửa hàng vật lý (\textit{Offline}). \\
+\texttt{Delivery Speed} & 2.249 & 22,49\% & Không phát sinh vận chuyển đối với đơn mua trực tiếp. \\
+\rowcolor{tablerow}
+\texttt{Size}           & 1.035 & 10,35\% & Nhóm sản phẩm phụ kiện không có kích cỡ chuẩn. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Về cơ cấu danh mục sản phẩm (Hình~\ref{fig:lab02_cat}), nhóm \textbf{Clothing} chiếm ưu thế với \textbf{5.003 giao dịch} ($50{,}03\%$), tiếp theo là \textbf{Footwear} với \textbf{2.838 giao dịch} ($28{,}38\%$) và \textbf{Accessories} với \textbf{2.159 giao dịch} ($21{,}59\%$). Biến mục tiêu \texttt{Purchase Amount (INR)} có phân phối \textbf{lệch phải rất mạnh}: trung bình ($1.889{,}88$) lớn hơn trung vị ($1.207$) đáng kể và có đuôi dài tới $22.306\text{ INR}$.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/lab02/category_distribution.png}
+\caption{Phân bố số lượng giao dịch theo danh mục sản phẩm (\texttt{Category}) trên $10.000$ dòng gốc}
+\label{fig:lab02_cat}
+\end{figure}
+
+\subsection{Tiền xử lý, Mã hóa Biến phân loại và Chia tập Dữ liệu}
+Trong \texttt{src/preprocess.py}, dữ liệu được xử lý qua các bước sau:
+\begin{enumerate}[leftmargin=1.8em, itemsep=3pt]
+    \item \textbf{Loại bỏ bản ghi khuyết thiếu (\texttt{df.dropna()}):} Loại bỏ $7.762$ dòng chứa ít nhất một ô rỗng, giữ lại \textbf{2.238 giao dịch đầy đủ} ($22{,}38\%$ tập gốc --- chủ yếu là các đơn hàng trực tuyến trong mùa khuyến mãi). Sau bước này, trung bình biến mục tiêu thay đổi từ $1.889{,}88$ xuống $1.308{,}08\text{ INR}$ ($\text{std} = 1.443{,}79$, $\text{median} = 844{,}50$, $\max = 14.272$).
+    \item \textbf{Mã hóa đặc trưng:} Chuyển \texttt{Gender} sang nhị phân (\texttt{Male} $\mapsto 0$, \texttt{Female} $\mapsto 1$) và áp dụng \textbf{One-Hot Encoding} với tham số \texttt{drop\_first=True} (tránh đa cộng tuyến hoàn hảo) cho $14$ cột phân loại hợp lệ (\texttt{Location}, \texttt{Online/Offline}, \texttt{Online Store}, \texttt{Category}, \texttt{Item Purchased}, \texttt{Brand}, \texttt{Color}, \texttt{Size}, \texttt{Festival/Sale}, \texttt{Payment Method}, \texttt{Return Status}, \texttt{Subscription Status}, \texttt{Frequency of Purchases}, \texttt{Delivery Speed}). Đồng thời loại bỏ $3$ cột định danh/thời gian (\texttt{Transaction ID}, \texttt{Customer ID}, \texttt{Purchase Date}), thu được ma trận đầu vào gồm đúng \textbf{107 đặc trưng}.
+    \item \textbf{Chia tập Train/Test ($80/20$, \texttt{random\_state=42}):} Tập huấn luyện gồm \textbf{1.790 mẫu $\times$ 107 đặc trưng} ($\bar{y}_{\text{train}} = 1.300{,}32\text{ INR}$, $\text{std} = 1.387{,}82$) và tập kiểm thử gồm \textbf{448 mẫu $\times$ 107 đặc trưng} ($\bar{y}_{\text{test}} = 1.339{,}09\text{ INR}$, $\text{std} = 1.649{,}93$).
+    \item \textbf{Chuẩn hóa Min-Max Scaling:} Đưa đặc trưng về đoạn $[0, 1]$ bằng thống kê khớp duy nhất trên tập huấn luyện:
+    \begin{equation}
+        x'_{i,j} = \frac{x_{i,j} - \min(X_{\text{train}, j})}{\max\!\big(\max(X_{\text{train}, j}) - \min(X_{\text{train}, j}),\; 1\text{ nếu bằng }0\big)}
+        \label{eq:lab02_minmax}
+    \end{equation}
+\end{enumerate}
+
+\section{Cơ sở Lý thuyết và Cài đặt 4 Mô hình Hồi quy Từ đầu}
+
+\subsection{Linear Regression qua Gradient Descent (\texttt{ScratchLinearRegression})}
+Mô hình biểu diễn quan hệ tuyến tính $\hat{y} = Xw + b$ và cực tiểu hóa sai số bình phương trung bình (\textit{Mean Squared Error}):
+\begin{equation}
+    \mathcal{L}_{\text{MSE}}(w, b) = \frac{1}{n}\sum_{i=1}^{n}\left(x_i^\top w + b - y_i\right)^2
+    \label{eq:lab02_mse}
+\end{equation}
+Đạo hàm riêng theo $w$ và $b$ được cập nhật qua $2.000$ vòng lặp với tốc độ học $\eta = 0{,}001$:
+\begin{equation}
+    \nabla_w = \frac{2}{n} X^\top (\hat{y} - y), \qquad \nabla_b = \frac{2}{n}\sum_{i=1}^{n}(\hat{y}_i - y_i), \qquad w \leftarrow w - \eta\nabla_w, \quad b \leftarrow b - \eta\nabla_b
+    \label{eq:lab02_gd}
+\end{equation}
+
+\subsection{Decision Tree Regressor (\texttt{ScratchDecisionTreeRegressor})}
+Thuật toán xây dựng cây nhị phân CART theo chiến lược chia đệ quy tham lam (\textit{greedy recursive partitioning}). Tại mỗi nút, thuật toán duyệt từng đặc trưng $j \in \{1, \dots, 107\}$ và tập ngưỡng ứng viên $\tau$ (nếu cột có trên $20$ giá trị phân biệt thì lấy $20$ mốc phân vị đều bằng \texttt{np.percentile} để giảm độ phức tạp tính toán), chọn cặp $(j^*, \tau^*)$ cực đại hóa \textbf{Độ giảm Phương sai} (\textit{Variance Reduction}):
+\begin{equation}
+    \Delta \text{Var}(S; j, \tau) = \text{Var}(y_S) - \left( \frac{|S_L|}{|S|}\text{Var}(y_{S_L}) + \frac{|S_R|}{|S|}\text{Var}(y_{S_R}) \right)
+    \label{eq:lab02_var_red}
+\end{equation}
+với $S_L = \{i \in S : x_{i,j} \le \tau\}$ và $S_R = S \setminus S_L$. Quá trình chia dừng khi đạt độ sâu tối đa \texttt{max\_depth}, số mẫu nhỏ hơn \texttt{min\_samples\_split}, hoặc toàn bộ nhãn nút bằng nhau; giá trị dự đoán tại nút lá là trung bình mẫu $\hat{y}_{\text{leaf}} = \frac{1}{|S|}\sum_{i \in S} y_i$.
+
+\subsection{Random Forest Regressor (\texttt{ScratchRandomForestRegressor})}
+Nhằm giảm phương sai (\textit{variance}) vốn rất cao ở cây quyết định đơn lẻ, Random Forest áp dụng kỹ thuật \textbf{Bagging} (\textit{Bootstrap Aggregating}): sinh $T$ tập con lấy mẫu ngẫu nhiên có hoàn lại kích thước $n$ từ tập huấn luyện, huấn luyện $T$ cây \texttt{ScratchDecisionTreeRegressor} độc lập và tổng hợp dự đoán bằng trung bình cộng:
+\begin{equation}
+    \hat{y}_{\text{RF}}(x) = \frac{1}{T}\sum_{t=1}^{T} h_t(x)
+    \label{eq:lab02_rf}
+\end{equation}
+
+\subsection{Gradient Boosting Regressor (\texttt{ScratchGradientBoostingRegressor})}
+Khác với Bagging học song song, Gradient Boosting xây dựng mô hình cộng tính tuần tự nhằm giảm độ chệch (\textit{bias}). Bắt đầu từ hằng số tối ưu theo MSE là $\hat{y}^{(0)} = \bar{y}$, tại mỗi bước $m = 1, \dots, M$, thuật toán tính phần dư (\textit{pseudo-residuals} bằng âm đạo hàm bậc nhất của hàm mất mát bình phương) $r_i^{(m)} = y_i - \hat{y}_i^{(m-1)}$, khớp một cây quyết định nông $h_m(x)$ (\texttt{max\_depth=3}) dự đoán phần dư này và cộng dồn với hệ số co (\textit{shrinkage/learning rate}) $\eta = 0{,}1$:
+\begin{equation}
+    \hat{y}^{(m)}(x) = \hat{y}^{(0)} + \sum_{k=1}^{m} \eta\, h_k(x)
+    \label{eq:lab02_gb}
+\end{equation}
+
+\begin{pythoncode}[caption={Trích đoạn mã lõi của \texttt{ScratchDecisionTreeRegressor} và \texttt{ScratchGradientBoostingRegressor} trong \texttt{src/models.py}}]
+# Variance reduction criterion in ScratchDecisionTreeRegressor
+def _variance_reduction(self, y, left_y, right_y):
+    weight_l = len(left_y) / len(y)
+    weight_r = len(right_y) / len(y)
+    return np.var(y) - (weight_l * np.var(left_y) + weight_r * np.var(right_y))
+
+# Sequential residual fitting in ScratchGradientBoostingRegressor
+def fit(self, X, y):
+    self.base_pred = np.mean(y)
+    y_pred = np.full(y.shape, self.base_pred, dtype=float)
+    for _ in range(self.n_estimators):
+        residuals = y - y_pred
+        tree = ScratchDecisionTreeRegressor(max_depth=self.max_depth)
+        tree.fit(X, residuals)
+        y_pred += self.lr * tree.predict(X)
+        self.trees.append(tree)
+\end{pythoncode}
+
+\section{Kết quả Thực nghiệm và Phân tích Chẩn đoán Hai Kịch bản}
+
+Các chỉ số đánh giá hồi quy trong \texttt{src/evaluate.py} được tự cài đặt bằng \texttt{NumPy} gồm:
+\begin{equation}
+    \text{MAE} = \frac{1}{n}\sum_{i=1}^{n}|y_i - \hat{y}_i|, \quad
+    \text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2}, \quad
+    R^2 = 1 - \frac{\sum (y_i - \hat{y}_i)^2}{\sum (y_i - \bar{y})^2}, \quad
+    R^2_{\text{adj}} = 1 - (1 - R^2)\frac{n - 1}{n - p - 1}
+    \label{eq:lab02_metrics}
+\end{equation}
+trong đó $n = 448$ là số mẫu kiểm thử và $p = 107$ là số đặc trưng đầu vào.
+
+\subsection{Kịch bản A: Kết quả Xuất từ Pipeline Script (\texttt{reports/evaluation\_metrics.csv})}
+Trong pipeline dòng lệnh (\texttt{src/train.py} cấu hình: LR \texttt{lr=0.001, n\_iters=2000}; DT \texttt{max\_depth=8}; RF \texttt{n\_trees=30, max\_depth=10}; GB \texttt{n\_estimators=10, lr=0.1, max\_depth=3}), kết quả đánh giá trực tiếp được xuất bởi \texttt{src/evaluate.py} trình bày tại Bảng~\ref{tab:lab02_script_metrics} và minh họa trên Hình~\ref{fig:lab02_script_plots}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Bảng kết quả đánh giá từ \texttt{reports/evaluation\_metrics.csv} ($N_{\text{train}} = 1.790$, $N_{\text{test}} = 448$, $p = 107$)}
+\label{tab:lab02_script_metrics}
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r r r}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Mô hình} & \color{white}\textbf{Train RMSE} & \color{white}\textbf{Test RMSE} & \color{white}\textbf{Test MAE} & \color{white}\textbf{Test MSE} & \color{white}\textbf{MAPE (\%)} & \color{white}\textbf{Train $R^2$} & \color{white}\textbf{Test $R^2$} & \color{white}\textbf{Adj. $R^2$} & \color{white}\textbf{Pred (ms)} \\
+\midrule
+\textbf{Linear Regression} & \textbf{1.156,30} & \textbf{1.427,48} & \textbf{772,17} & \textbf{2.037.712,93} & \textbf{106,32} & \textbf{0,3054} & \textbf{0,2498} & \textbf{0,0137} & \textbf{0,027} \\
+\rowcolor{tablerow}
+Decision Tree              & 3.975,14          & 4.119,79          & 3.115,64        & 16.972.676,25         & 499,70          & $-7{,}2088$     & $-5{,}2487$     & $-7{,}2152$     & 0,808          \\
+Random Forest              & 2.941,30          & 3.076,68          & 2.865,00        & 9.465.986,58          & 538,86          & $-3{,}4942$     & $-2{,}4850$     & $-3{,}5818$     & 27,499         \\
+\rowcolor{tablerow}
+Gradient Boosting          & 1.661,55          & 1.845,48          & 1.523,60        & 3.405.782,28          & 303,35          & $-0{,}4342$     & $-0{,}2539$     & $-0{,}6485$     & 6,515          \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/lab02/models_evaluation_comparison.png}\\[0.3cm]
+\includegraphics[width=0.68\textwidth]{figures/lab02/models_rmse_comparison.png}
+\caption{So sánh Test RMSE và Test $R^2$ xuất bởi \texttt{src/evaluate.py} (trên) và biểu đồ RMSE độc lập (dưới)}
+\label{fig:lab02_script_plots}
+\end{figure}
+
+\subsection{Kiểm toán Nguồn gốc $R^2$ Âm và Đối chiếu Kịch bản B (Đồng nhất Thang đo)}
+
+\begin{notebox}
+\textbf{Phát hiện Kiểm toán Mã nguồn Quan trọng (\texttt{src/train.py} so với \texttt{src/evaluate.py}):}
+Trong Bảng~\ref{tab:lab02_script_metrics}, ba mô hình cây cho $R^2$ âm rất sâu trên \emph{cả tập huấn luyện lẫn tập kiểm thử} (ví dụ Decision Tree có $\text{Train } R^2 = -7{,}2088$). Kiểm tra đối chiếu trực tiếp mã nguồn phát hiện nguyên nhân kỹ thuật chính xác:
+\begin{itemize}[leftmargin=1.6em, itemsep=2pt]
+    \item Trong \texttt{src/train.py} (dòng 21--26), hàm \texttt{load\_processed\_data()} áp dụng Min-Max Scaling đưa \textbf{toàn bộ} \texttt{X\_train} về đoạn $[0, 1]$ trước khi huấn luyện cho \textbf{cả 4 mô hình}. Như vậy, các ngưỡng chia \texttt{node.threshold} của Decision Tree, Random Forest và Gradient Boosting đều được học trên thang $[0, 1]$.
+    \item Ngược lại, trong \texttt{src/evaluate.py} (dòng 96--99), chỉ duy nhất \texttt{linear\_regression} nhận dữ liệu đã chuẩn hóa (\texttt{X\_test\_scaled}), còn ba mô hình cây bị truyền dữ liệu \emph{chưa chuẩn hóa} (\texttt{X\_test}, ví dụ \texttt{Age} $\in [18, 59]$, \texttt{Discount} $\in [0, 70]$). Mọi nút kiểm tra trên biến số liên tục đều bị rẽ sai nhánh sang phải, khiến mô hình cây sụp đổ hoàn toàn.
+\end{itemize}
+\end{notebox}
+
+Để đánh giá công bằng năng lực thực sự của thuật toán, Bảng~\ref{tab:lab02_consistent} trình bày kết quả đối chiếu trên hai đánh giá \textbf{đồng nhất thang đo}: (i) kết quả thực thi chuẩn từ \texttt{notebooks/lab2.ipynb} (nơi LR học/kiểm thử trên dữ liệu chuẩn hóa và 3 mô hình cây học/kiểm thử đồng nhất trên dữ liệu gốc, Hình~\ref{fig:lab02_nb_plot}); và (ii) kết quả kiểm chứng đúng $4$ tệp \texttt{models/*.pkl} đã huấn luyện từ \texttt{src/train.py} trên đúng không gian \texttt{X\_test\_scaled}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Đối chiếu hiệu năng 4 mô hình khi đảm bảo đồng nhất thang đo giữa Train và Test ($N_{\text{test}} = 448$)}
+\label{tab:lab02_consistent}
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r | r r r}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Mô hình} & \multicolumn{3}{c|}{\color{white}\textbf{Notebook \texttt{lab2.ipynb} (Thang đo đồng nhất)}} & \multicolumn{3}{c}{\color{white}\textbf{Saved \texttt{models/*.pkl} trên \texttt{X\_test\_scaled}}} \\
+\rowcolor{tablehead}
+ & \color{white}\textbf{Test MAE} & \color{white}\textbf{Test RMSE} & \color{white}\textbf{Test $R^2$} & \color{white}\textbf{Test MAE} & \color{white}\textbf{Test RMSE} & \color{white}\textbf{Test $R^2$} \\
+\midrule
+Linear Regression & 772,17 & 1.427,48 & 0,2498 & 772,17 & 1.427,48 & 0,2498 \\
+\rowcolor{tablerow}
+Decision Tree     & \textbf{644,26} & \textbf{1.195,37} & \textbf{0,4739} & 646,40 & 1.280,62 & 0,3962 \\
+Random Forest     & 658,79 & 1.264,03 & 0,4118 & \textbf{606,45} & \textbf{1.193,70} & \textbf{0,4754} \\
+\rowcolor{tablerow}
+Gradient Boosting & 896,86 & 1.489,44 & 0,1833 & 781,46 & 1.325,01 & 0,3536 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/lab02/notebook_metrics_comparison.png}
+\caption{Biểu đồ so sánh MAE, RMSE và $R^2$ trong \texttt{notebooks/lab2.ipynb} khi đảm bảo đồng nhất thang đo giữa Train và Test}
+\label{fig:lab02_nb_plot}
+\end{figure}
+
+\subsection{So sánh Ưu/Nhược điểm Các Mô hình Hồi quy}
+Từ kết quả đối chiếu ở Bảng~\ref{tab:lab02_script_metrics} và Bảng~\ref{tab:lab02_consistent}, nhóm rút ra các nhận định chuyên môn sau:
+\begin{itemize}[leftmargin=1.8em, itemsep=3pt]
+    \item \textbf{Random Forest (\texttt{n\_trees=30, max\_depth=10}) đạt chất lượng tổng quát tốt nhất khi đồng nhất thang đo:} Giảm Test RMSE xuống \textbf{1.193,70 INR} ($-16{,}38\%$ so với Linear Regression), Test MAE xuống \textbf{606,45 INR} và nâng $R^2$ lên \textbf{0,4754}. Việc lấy trung bình $30$ cây bootstrap triệt tiêu hiệu quả phương sai cao của cây đơn sâu \texttt{max\_depth=8} ($\text{RMSE} = 1.280{,}62$). Đổi lại, thời gian suy luận chậm nhất ($27{,}50\text{ ms}$) do duyệt tuần tự $30$ cây bằng Python thuần.
+    \item \textbf{Decision Tree nhạy cảm với độ sâu:} Ở \texttt{max\_depth=6} (trong notebook), cây đơn đạt $R^2 = 0{,}4739$, nhưng khi tăng lên \texttt{max\_depth=8} (trong \texttt{train.py}), $R^2$ giảm xuống $0{,}3962$ do bắt đầu quá khớp trên $107$ cột nhị phân thưa.
+    \item \textbf{Gradient Boosting bị giới hạn bởi số lượng bộ ước lượng ít:} Với chỉ $5$ cây (notebook, $R^2 = 0{,}1833$) hoặc $10$ cây (\texttt{train.py}, $R^2 = 0{,}3536$) cùng $\eta = 0{,}1$, mô hình vẫn trong trạng thái dưới khớp (\textit{underfitting}) vì chưa đủ vòng boosting để hội tụ hết phần dư; tăng \texttt{n\_estimators} lên $50$--$100$ sẽ cải thiện rõ rệt.
+    \item \textbf{Linear Regression ổn định và cực nhanh ($0{,}027\text{ ms}$):} Đạt $R^2 = 0{,}2498$, có độ chênh lệch Train--Test nhỏ ($0{,}3054$ so với $0{,}2498$), nhưng bị giới hạn bởi tính tuyến tính nên không mô hình hóa được tương tác phi tuyến kiểu \texttt{Quantity} $\times$ \texttt{Unit Price} $\times (1 - \text{Discount})$. Ngoài ra, bước \texttt{dropna()} làm mất $77{,}62\%$ dữ liệu gốc là rào cản lớn cần thay bằng kỹ thuật điền giá trị (\textit{imputation}: ví dụ \texttt{Festival/Sale = "None"}, \texttt{Online Store = "Offline"}) và biến đổi $\ln(1 + y)$ cho biến mục tiêu lệch phải.
+\end{itemize}

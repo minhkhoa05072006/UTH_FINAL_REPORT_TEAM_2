@@ -1,0 +1,44 @@
+\chapter*{Tổng kết và Hướng phát triển}
+\addcontentsline{toc}{chapter}{Tổng kết và Hướng phát triển}
+
+\section*{1. Tổng hợp Thành quả Chính Qua Ba Bài Thực hành}
+Thông qua ba dự án thực hành độc lập được hiện thực hoàn toàn từ đầu bằng \texttt{NumPy}/\texttt{Pandas} trên tổng cộng \textbf{30.651 bản ghi dữ liệu thực tế} ($5.572$ tin nhắn SMS, $10.000$ giao dịch bán lẻ và $15.079$ hồ sơ khách hàng trung tâm thương mại), nhóm \textbf{Team 2} đã hoàn thành trọn vẹn chu trình kỹ nghệ Học máy từ phân tích khám phá dữ liệu (EDA), tiền xử lý, hiện thực thuật toán lõi, đánh giá đa chỉ số đến xây dựng luồng suy luận mô-đun hóa:
+
+\begin{itemize}[leftmargin=1.8em, itemsep=4pt]
+    \item \textbf{Lab 1 --- Phân loại văn bản có giám sát (\texttt{SMS\_SPAM}):} Xây dựng quy trình TF-IDF $3.000$ chiều khớp riêng trên tập huấn luyện ($4.457$ Train / $1.115$ Test) và tự cài đặt Gaussian Naive Bayes, Logistic Regression và Linear SVM. Thực nghiệm minh họa sinh động \textit{Nghịch lý Accuracy} trên dữ liệu mất cân bằng ($86{,}59\%$ Ham / $13{,}41\%$ Spam): Gaussian Naive Bayes tuy có Accuracy $85{,}29\%$ nhưng đạt Recall Spam $87{,}25\%$ ($130/149$ tin rác, $\text{F1} = 0{,}6132$), trong khi Logistic Regression và Linear SVM đạt Accuracy $86{,}64\%$ nhưng không bắt được tin rác nào ($\text{Recall} = 0\%$) do chưa hội tụ và sụp đổ về lớp đa số.
+    \item \textbf{Lab 2 --- Hồi quy dữ liệu dạng bảng (\texttt{customer\_shopping\_behavior}):} Tự cài đặt từ đầu bốn thuật toán Linear Regression, Decision Tree, Random Forest và Gradient Boosting trên $107$ đặc trưng sau One-Hot Encoding ($1.790$ Train / $448$ Test). Bên cạnh kết quả kịch bản script gốc (\texttt{Linear Regression}: $\text{RMSE} = 1.427{,}48$, $R^2 = 0{,}2498$), kiểm toán mã nguồn đã phát hiện chính xác lỗi bất đồng nhất Min-Max Scaling giữa \texttt{src/train.py} và \texttt{src/evaluate.py}; khi đánh giá trên thang đo đồng nhất, \textbf{Random Forest} (\texttt{models/*.pkl}: $\text{RMSE} = 1.193{,}70$, $\text{MAE} = 606{,}45$, $R^2 = 0{,}4754$) và \textbf{Decision Tree} (\texttt{lab2.ipynb}: $\text{RMSE} = 1.195{,}37$, $R^2 = 0{,}4739$) chứng minh rõ sức mạnh mô hình hóa phi tuyến trên dữ liệu bảng.
+    \item \textbf{Lab 3 --- Phân cụm không giám sát (\texttt{customer\_segmentation}):} Hiện thực thủ công Agglomerative Hierarchical Clustering, DBSCAN, K-Medoids (PAM) cùng ba chỉ số đánh giá nội tại Silhouette, DBI và CHI trên $15.079$ khách hàng chuẩn hóa Z-score. Kết quả chỉ ra \textbf{K-Medoids} ($\text{Silhouette} = 0{,}2377$, $\text{CHI} = 5.015{,}77$) và \textbf{Hierarchical} ($\text{Silhouette} = 0{,}2365$, $\text{CHI} = 5.080{,}76$, $0{,}02\text{ s}$; nâng lên $\text{Silhouette} = 0{,}2579$ ở $K=5$, \texttt{average}) cho các phân khúc cân đối và rõ nghĩa kinh doanh hơn hẳn \textbf{DBSCAN} ($\text{Silhouette} = -0{,}5765$, $20$ cụm lệch mạnh và $8{,}00\%$ nhiễu) do bản chất phân phối gần đồng nhất trong không gian 3 chiều.
+\end{itemize}
+
+\section*{2. Bài học Kinh nghiệm Khi Tự Cài đặt Thuật toán Machine Learning}
+Việc tự hiện thực $10$ thuật toán Học máy và $9$ chỉ số đánh giá bằng thuần \texttt{NumPy} mang lại những bài học kỹ thuật sâu sắc mà việc chỉ gọi hàm thư viện khó có thể thay thế:
+
+\begin{enumerate}[leftmargin=1.8em, itemsep=4pt]
+    \item \textbf{Ổn định số học (\textit{Numerical Stability}) là điều kiện tiên quyết:} Luôn cần làm mịn phương sai ($+10^{-9}$) và tính trên miền logarit cho Naive Bayes, chặn biên đầu vào $\text{clip}(z, -500, 500)$ cho hàm Sigmoid, bảo vệ chia cho $0$ khi \texttt{X\_range == 0} trong Min-Max Scaling, và áp dụng $\max(\cdot, 0)$ trước khi khai căn ma trận khoảng cách Euclid vector hóa.
+    \item \textbf{Độ phức tạp tính toán $O(N^2)$ và chiến lược mở rộng:} Khi dữ liệu đạt ngưỡng $15.079$ dòng ở Lab 3, việc tính ma trận khoảng cách toàn phần cho Hierarchical ($O(N^3)$) và PAM ($O(K N^2)$ mỗi bước) trở nên bất khả thi nếu không có cơ chế lấy mẫu đại diện (\texttt{max\_samples}) kết hợp gán nhãn vector hóa theo tâm cụm/medoid.
+    \item \textbf{Kỷ luật đồng nhất Pipeline (\textit{Train--Eval--Inference Parity}):} Hai lỗi thực tế nhóm tự kiểm toán được---sự lệch pha Min-Max Scaling giữa \texttt{train.py} và \texttt{evaluate.py} ở Lab 2 và sự lệch đơn vị đầu vào (\texttt{40} vs. \texttt{40.000}) trong mẫu thử \texttt{predict.py} ở Lab 3---là minh chứng trực tiếp cho giá trị của việc đóng gói \textit{preprocessor} gắn chặt với mô hình và viết kiểm thử đơn vị tự động (\textit{unit tests}).
+    \item \textbf{Chẩn đoán bằng đa chỉ số và trực quan hóa:} Ma trận nhầm lẫn (Lab 1), đối chiếu Train/Test RMSE và $R^2$ (Lab 2), và kết hợp bộ ba Silhouette--DBI--CHI cùng biểu đồ phân tán (Lab 3) luôn cần đi song hành để phát hiện sớm hiện tượng sụp đổ lớp, quá khớp hoặc phân mảnh cụm.
+\end{enumerate}
+
+\section*{3. Hạn chế Hiện tại và Hướng Phát triển Tương lai}
+Để đưa cả ba hệ thống từ quy mô bài thí nghiệm học thuật tiến gần hơn tới tiêu chuẩn sản phẩm thực tế, nhóm đề xuất lộ trình nâng cấp cụ thể cho từng bài toán tại Bảng~\ref{tab:future_work}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Tổng hợp hạn chế hiện tại và định hướng phát triển cho 3 bài thực hành}
+\label{tab:future_work}
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l L{5.4cm} L{6.8cm}}
+\toprule
+\rowcolor{tablehead}
+\color{white}\textbf{Bài Lab} & \color{white}\textbf{Hạn chế hiện tại} & \color{white}\textbf{Hướng phát triển đề xuất} \\
+\midrule
+\textbf{Lab 1} (SMS Spam) & Gaussian NB tạo nhiều báo động giả ($\text{FP}=145$); LR và SVM chưa hội tụ do dữ liệu thưa $99{,}6\%$ và mất cân bằng lớp; chưa loại $403$ dòng trùng. & Cài đặt \textbf{Multinomial Naive Bayes} (làm mịn Laplace $\alpha$); sửa \texttt{n\_iters} và bổ sung \textit{class-weighted loss}, chuẩn hóa $\lambda/N$, kiểm thử $K$-Fold CV, vẽ đường cong ROC/PR và bổ sung n-gram $(1, 2)$. \\
+\rowcolor{tablerow}
+\textbf{Lab 2} (Shopping Behavior) & \texttt{dropna()} làm mất $77{,}62\%$ dữ liệu gốc; sai lệch scaling giữa \texttt{train.py}/\texttt{evaluate.py}; Gradient Boosting còn ít cây ($5$--$10$ cây). & Thay \texttt{dropna()} bằng điền giá trị có ngữ nghĩa (\texttt{"None"}/\texttt{"Offline"}); đồng nhất pipeline \texttt{Scaler + Model}; áp dụng biến đổi $\ln(1 + y)$ cho mục tiêu lệch phải; tăng số cây GB ($50$--$200$) kèm \textit{feature subsampling} cho Random Forest. \\
+\textbf{Lab 3} (Segmentation) & Phân phối 3D gần đồng nhất khiến Silhouette tối đa quanh $0{,}24$--$0{,}26$; DBSCAN nhạy cực độ với $\varepsilon$; thiếu kiểm định đơn vị đầu vào ở \texttt{predict.py}. & Bổ sung đồ thị $k$-distance (Elbow cho $\varepsilon$) và thuật toán \textbf{HDBSCAN}/\textbf{GMM}; tự động quét $K \in [2, 10]$ tìm số cụm tối ưu; triển khai kiểm định schema đầu vào và trực quan hóa 3D tương tác (\textit{Plotly/Streamlit}). \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
